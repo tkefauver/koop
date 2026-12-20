@@ -85,7 +85,13 @@
     "portable": {
       "artifactName": "Koop-${version}-win-${arch}-portable.${ext}"
     },
-    "executableName": "koop"
+    "executableName": "koop",
+    "publish": {
+      "provider": "github",
+      "owner": "tkefauver",
+      "repo": "koop",
+      "releaseType": "release"
+    }
   },
   "homepage": "https://github.com/tkefauver/koop"
 }
