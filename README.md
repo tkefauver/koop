@@ -1,0 +1,111 @@
+# Koop
+
+Koop is a local-first notes app modelled on Google Keep. Notes live on each device, in `localStorage`. Devices on the same local network sync with each other **peer-to-peer**: no cloud, no account.
+
+One React + TypeScript codebase runs everywhere:
+
+| Target | Shell | Notes |
+| --- | --- | --- |
+| Web / PWA | browser | Installable, works offline (service worker on https/localhost) |
+| Windows, macOS, Linux | Electron (`apps/desktop`) | Embeds a LAN relay, discovers others via mDNS, native notifications, tray |
+| iOS, Android | Capacitor (`apps/mobile`) | mDNS discovery (ZeroConf/NSD), OS-scheduled reminder notifications |
+
+```
+koop/
+├─ apps/web        React app + CRDT data layer + sync engine (shared by every platform)
+├─ apps/desktop    Electron shell (main.mjs, preload.cjs, electron-builder config)
+├─ apps/mobile     Capacitor shell (capacitor.config.json)
+└─ packages/relay  Node LAN relay: WebRTC signaling, fallback relay, mDNS, static hosting
+```
+
+## Quick start
+
+```bash
+npm install
+npm run dev            # web app with hot reload at http://localhost:5173
+npm test               # unit + sync tests (includes an end-to-end relay test)
+npm run build          # production build → apps/web/dist
+npm run relay          # serve the build + run a relay on :47474 for the LAN
+```
+
+Open `http://<your-ip>:47474` on any phone, tablet or laptop on the same Wi-Fi. Then use **Devices & sync → Add a device** (the QR code or link) to pair it.
+
+### Desktop
+
+```bash
+node node_modules/electron/install.js   # once: npm ≥ 11 skips Electron's download script
+npm run desktop                         # build web + launch Electron
+npm run desktop:dist                    # installers: NSIS/portable (Win), dmg/zip (mac), AppImage/deb (Linux)
+```
+
+The desktop app runs a relay on port 47474 (or the next free one). It keeps running in the tray, so your other devices can always reach it.
+
+### Mobile
+
+```bash
+npm run build
+cd apps/mobile
+npx cap add android      # and/or: npx cap add ios   (macOS + Xcode)
+npx cap sync
+npx cap open android     # build/run from Android Studio / Xcode
+```
+
+**iOS:** add these entries to `ios/App/App/Info.plist` so the app can reach and discover LAN relays:
+
+```xml
+<key>NSLocalNetworkUsageDescription</key><string>Koop syncs your notes with your devices on this network.</string>
+<key>NSBonjourServices</key><array><string>_koop._tcp</string></array>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+```
+
+**Android:** the config already sets the `http` scheme with cleartext and mixed content allowed, so `ws://` LAN connections work. The plugins add their own permissions (multicast, notifications).
+
+## How sync works
+
+* **Data model:** every note, checklist item, label and attachment is an *entity*: a map of fields. Each field is a last-writer-wins register stamped with a **hybrid logical clock** (`apps/web/src/core/hlc.ts`, `db.ts`). Merging is per field, commutative and idempotent. Two devices that edit different fields of the same note, or different checklist items, both keep their changes. Deletes are tombstones.
+* **Storage:** one `localStorage` key per entity (`koop:e:<id>`), written in a debounced batch, so an edit only rewrites the record that changed. Images are downscaled (max 1400 px, JPEG) before they are stored. Settings shows the storage used.
+* **Protocol** (`sync/engine.ts`): on connect, peers swap `hello` and a `digest` (entity id → newest timestamp). Each side then pushes what the other lacks and asks for what it lacks. After that, every change is gossiped to all peers. So device A ↔ desktop B ↔ phone C converge even if A and C never connect directly.
+* **Transports:**
+  * `BroadcastChannel`: other tabs on the same device.
+  * **Relay** (`packages/relay`): a tiny WebSocket server grouped into rooms by *sync space*. It forwards opaque messages and is used for WebRTC signaling.
+  * **WebRTC data channels:** once two peers have signaled through the relay, traffic goes directly device-to-device (LAN host candidates, no STUN/TURN or internet). If the channel drops, traffic falls back to the relay. Large messages are chunked.
+* **Discovery:** relays advertise `_koop._tcp` over mDNS. The desktop app and the mobile apps (ZeroConf plugin) find and connect to every relay on the network. A plain browser can't do mDNS, so it uses the relay that served the page or one you add by hand (`192.168.1.20:47474`).
+* **Pairing:** each install starts in its own random *sync space*. The QR code or link (`http://<relay>/#pair=<space>&r=<relays>`) moves another device into your space. Existing notes on both sides are merged, not replaced.
+
+## Feature checklist (vs. Google Keep)
+
+* Notes with title and **rich text** (H1/H2, bold, italic, underline, clear formatting), auto-linked URLs, link preview cards
+* **Checklists**: add with Enter, split/merge lines, paste multi-line text, **indent** (Tab or drag sideways; checking a parent checks its children), drag to reorder, checked items collapse into "N checked items", "Uncheck all", "Delete checked", show/hide checkboxes (text ↔ list)
+* Take-a-note composer (text, list, drawing, image); notes are saved as you type, and empty notes are discarded
+* **Pin**, **archive**, **trash** (auto-deleted after 7 days, restore, delete forever, empty trash), undo toasts
+* **12 colours** and 9 background patterns; light, dark and system themes
+* **Labels**: create, rename, delete, filter view, assign from note or in bulk, new notes inherit the current label
+* **Reminders**: presets (later today, tomorrow, next week), custom date and time, repeat (daily, weekly, monthly, yearly), a Reminders view (upcoming and sent), notifications (Web Notifications, Electron native, Capacitor local notifications)
+* **Images** (upload, paste, drag and drop, lightbox), **drawings** (pen, marker, highlighter, eraser, colours, sizes, undo/redo, PNG export), **audio recordings**
+* **Search** with Types / Labels / Colors filter tiles
+* Masonry **grid / list** views, **drag and drop** reordering (mouse, or long-press on touch)
+* **Multi-select** with bulk pin, colour, reminder, archive, label, copy and delete
+* Make a copy, copy to clipboard, download as Markdown, editor undo/redo, "Edited" time
+* Keep's **keyboard shortcuts** (`c` `l` `/` `j` `k` `J` `K` `e` `#` `f` `x` `Ctrl+A` `Ctrl+G` `Ctrl+Shift+8` `?` …)
+* Settings: new items at the bottom, move checked items to the bottom, link previews, theme, reminder default times
+* Data: JSON backup export/import, and **import from Google Takeout (Keep)**, including images and audio
+
+### Not implemented / different by design
+
+* **Collaborators** (sharing a note with other people's accounts): there are no accounts. Koop shares *all* notes across *your* paired devices instead.
+* **Location reminders** need geofencing services; only time-based reminders exist.
+* **"Grab image text" (OCR)** and server-fetched rich link previews (both need cloud services). Link previews show the domain and URL only.
+* Version history.
+
+## Security notes
+
+* Anyone on your LAN who knows your sync-space id can join it. Treat the pairing link like a password. Use **Devices & sync → Leave and start a new sync space** to rotate it.
+* Traffic is unencrypted on the relay path. WebRTC data channels are always DTLS-encrypted. End-to-end encryption with a key derived from the pairing secret is a natural next step; it needs WebCrypto, which browsers only expose on https/localhost.
+* Note HTML is sanitised with DOMPurify before it is stored or rendered.
+
+## Development
+
+* `apps/web/src/core`: CRDT DB, hybrid clock, typed note model and operations (no DOM, unit-tested)
+* `apps/web/src/sync`: engine, framing, tab/relay/WebRTC transports, manager (config, discovery, pairing)
+* `apps/web/src/components`: UI (React 19, no UI framework; icons from `@mdi/js`)
+* The devtools console exposes `__koop.db`, `__koop.sync` and `__koop.snapshots` for debugging.

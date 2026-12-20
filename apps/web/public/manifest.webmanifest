@@ -1,0 +1,17 @@
+{
+  "name": "Koop",
+  "short_name": "Koop",
+  "description": "Local-first notes that sync peer-to-peer across your devices.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2f9e8f",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "New note", "url": "./?new=note" },
+    { "name": "New list", "url": "./?new=list" }
+  ]
+}
