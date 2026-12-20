@@ -106,6 +106,8 @@ jobs:
           npx cap add android
           npx -y @capacitor/assets@3 generate --android --iconBackgroundColor '#FFF7E3' --iconBackgroundColorDark '#241A12'
           npx cap sync android
+          # capacitor-zeroconf still references a ProGuard file newer Android Gradle Plugins reject.
+          sed -i 's/proguard-android.txt/proguard-android-optimize.txt/' ../../node_modules/capacitor-zeroconf/android/build.gradle
       - name: Build APK
         working-directory: apps/mobile/android
         run: |
