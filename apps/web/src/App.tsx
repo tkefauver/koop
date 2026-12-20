@@ -102,6 +102,10 @@ function useBackgroundJobs() {
     navigator.serviceWorker?.addEventListener('message', onSw);
     const nat = native();
     nat?.onOpenNote?.((id) => getSnapshot().noteById.has(id) && ui.set({ openNote: id }));
+    nat?.onOpenUrl?.((url) => {
+      const p = parsePairing(url);
+      if (p && p.space !== sync.config.space) openDialog({ kind: 'pair', space: p.space, relays: p.relays });
+    });
     nat?.onNew?.((kind) => {
       ui.set({ view: 'notes', labelId: null, openNote: null });
       setTimeout(() => startComposing(kind), 50);

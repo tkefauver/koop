@@ -137,7 +137,7 @@ export function NoteForm({ noteId, ensureId, mode, onClose, focus }: {
 
   return (
     <div
-      className={`note-form ${mode}`}
+      className={`note-form mode-${mode}`}
       style={note ? noteStyle(note.color, note.bg, dark) : undefined}
       onKeyDown={onKeyDown}
       onDragOver={(e) => {

@@ -106,13 +106,13 @@ jobs:
           npx cap add android
           npx -y @capacitor/assets@3 generate --android --iconBackgroundColor '#FFF7E3' --iconBackgroundColorDark '#241A12'
           npx cap sync android
+          node scripts/configure-native.mjs "${GITHUB_REF_NAME#v}"
           # capacitor-zeroconf still references a ProGuard file newer Android Gradle Plugins reject.
           sed -i 's/proguard-android.txt/proguard-android-optimize.txt/' ../../node_modules/capacitor-zeroconf/android/build.gradle
       - name: Build APK
         working-directory: apps/mobile/android
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          sed -i -E "s/versionName \"[^\"]+\"/versionName \"$VERSION\"/" app/build.gradle
           ./gradlew assembleDebug
           mkdir -p "$GITHUB_WORKSPACE/out"
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/out/Koop-$VERSION-android.apk"
@@ -136,10 +136,7 @@ jobs:
         run: |
           npx cap add ios
           npx -y @capacitor/assets@3 generate --ios --iconBackgroundColor '#FFF7E3'
-          PLIST=ios/App/App/Info.plist
-          /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string 'Koop syncs your notes with your devices on this network.'" $PLIST
-          /usr/libexec/PlistBuddy -c "Add :NSBonjourServices array" -c "Add :NSBonjourServices:0 string _koop._tcp" $PLIST
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${GITHUB_REF_NAME#v}" $PLIST || true
+          node scripts/configure-native.mjs "${GITHUB_REF_NAME#v}"
           npx cap sync ios
       - name: Build for simulator
         working-directory: apps/mobile/ios/App

@@ -285,6 +285,11 @@ function SyncDialog() {
           {qr && <img className="qr" src={qr} alt="Pairing QR code" width={180} height={180} />}
           <div className="grow">
             <p className="small">Scan this code with another device's camera, or open the link on it. Opening the link joins this sync space.</p>
+            {link && !link.includes('&r=') && (
+              <p className="small warn" role="note">
+                <b>Other devices can't reach this one yet.</b> It isn't connected to a Koop relay, so a device that scans this code joins the sync space but has nothing to connect to. On this computer, run the Koop desktop app (it has a relay built in), or run <code>npm run relay</code> and open Koop from the address it prints, then scan again.
+              </p>
+            )}
             <div className="copy-row">
               <input readOnly value={link} aria-label="Pairing link" onFocus={(e) => e.currentTarget.select()} />
               <IconButton small icon={mdiContentCopy} label="Copy link" onClick={() => navigator.clipboard?.writeText(link).then(() => toast('Link copied'))} />

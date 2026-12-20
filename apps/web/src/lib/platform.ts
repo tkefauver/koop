@@ -15,6 +15,8 @@ export interface NativeBridge {
   scheduleNotification?: (id: string, title: string, body: string, at: number) => void;
   cancelNotification?: (id: string) => void;
   onOpenNote?: (cb: (noteId: string) => void) => void;
+  /** Links the OS hands the app (koop://pair…), including the one it was launched with. */
+  onOpenUrl?: (cb: (url: string) => void) => void;
   onNew?: (cb: (kind: 'note' | 'list') => void) => void;
 }
 
@@ -53,6 +55,16 @@ function capacitorBridge(): NativeBridge | null {
       } catch {
         /* plugin unavailable */
       }
+    };
+  }
+
+  // koop:// links through @capacitor/app (registered in the native projects by apps/mobile/scripts/configure-native.mjs).
+  if (Capacitor.isPluginAvailable('App')) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const app = registerPlugin<any>('App');
+    bridge.onOpenUrl = (cb) => {
+      app.addListener?.('appUrlOpen', (e: { url?: string }) => e.url && cb(e.url));
+      Promise.resolve(app.getLaunchUrl?.()).then((r: { url?: string } | undefined) => r?.url && cb(r.url)).catch(() => {});
     };
   }
 
