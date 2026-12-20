@@ -14,16 +14,10 @@ import { pickKeepImport } from '../lib/importKeep';
 import { COLORS } from '../lib/colors';
 import { useDark } from '../lib/theme';
 import * as M from '../core/model';
+import { WORDMARK_SVG } from './wordmark';
 
 export function Logo() {
-  return (
-    <svg width="40" height="40" viewBox="0 0 64 64" aria-hidden="true" className="logo">
-      <rect width="64" height="64" rx="14" fill="#2f9e8f" />
-      <path d="M18 14h22l8 8v28a2 2 0 0 1-2 2H18a2 2 0 0 1-2-2V16a2 2 0 0 1 2-2z" fill="#fff" />
-      <path d="M40 14v8h8z" fill="#bfe6df" />
-      <path d="M24 24v20M24 34l10-10M27 31l8 13" stroke="#2f9e8f" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-    </svg>
-  );
+  return <span className="logo" dangerouslySetInnerHTML={{ __html: WORDMARK_SVG }} />;
 }
 
 export function viewTitle(view: View, labelId: string | null, s: M.Snapshot) {
@@ -73,8 +67,7 @@ export function Header() {
           else settings.set((x) => ({ sidebarPinned: !x.sidebarPinned }));
         }} />
         <button type="button" className="brand" onClick={() => ui.set({ view: 'notes', labelId: null })}>
-          {view === 'notes' && <Logo />}
-          <span className="brand-text">{viewTitle(view, labelId, s)}</span>
+          {view === 'notes' ? <Logo /> : <span className="brand-text">{viewTitle(view, labelId, s)}</span>}
         </button>
       </div>
       <div className="search-box" role="search">

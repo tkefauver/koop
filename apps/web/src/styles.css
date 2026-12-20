@@ -87,7 +87,8 @@ code, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 .header-left { display: flex; align-items: center; min-width: 232px; }
 .brand { display: flex; align-items: center; gap: 4px; padding: 0 8px 0 4px; height: 48px; border-radius: 24px; }
 .brand-text { font-family: var(--font); font-size: 22px; color: var(--fg-2); padding-left: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
-.logo { flex: none; }
+.logo { flex: none; display: flex; color: var(--fg); padding: 0 6px; }
+.logo .wordmark { height: 34px; width: auto; }
 .search-box {
   flex: 1; max-width: 720px; height: 48px; display: flex; align-items: center; border-radius: 8px; background: var(--search-bg); margin: 0 auto 0 8px; padding: 0 4px;
   transition: background 0.2s, box-shadow 0.2s;

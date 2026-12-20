@@ -1,9 +1,11 @@
 {
   "name": "@koop/desktop",
   "private": true,
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Koop desktop app (Windows, macOS, Linux)",
-  "author": "Koop",
+  "author": {
+    "name": "Koop"
+  },
   "main": "main.mjs",
   "scripts": {
     "start": "electron .",
@@ -13,7 +15,7 @@
     "dist:linux": "electron-builder --linux --publish never"
   },
   "dependencies": {
-    "@koop/relay": "1.0.0"
+    "@koop/relay": "0.1.0"
   },
   "devDependencies": {
     "electron": "^45.8.2",
@@ -22,11 +24,68 @@
   "build": {
     "appId": "app.koop.desktop",
     "productName": "Koop",
-    "directories": { "output": "release" },
-    "files": ["main.mjs", "preload.cjs", "icon.png", "package.json"],
-    "extraResources": [{ "from": "../web/dist", "to": "web" }],
-    "mac": { "category": "public.app-category.productivity", "target": ["dmg", "zip"], "extendInfo": { "NSLocalNetworkUsageDescription": "Koop syncs your notes with your other devices on the local network.", "NSBonjourServices": ["_koop._tcp"] } },
-    "win": { "target": ["nsis", "portable"] },
-    "linux": { "target": ["AppImage", "deb"], "category": "Office" }
-  }
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.mjs",
+      "preload.cjs",
+      "icon.png",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../web/dist",
+        "to": "web"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "Koop syncs your notes with your other devices on the local network.",
+        "NSBonjourServices": [
+          "_koop._tcp"
+        ]
+      }
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "artifactName": "Koop-${version}-win-${arch}-setup.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Office",
+      "maintainer": "Koop <noreply@github.com>",
+      "executableName": "koop"
+    },
+    "electronVersion": "45.8.2",
+    "artifactName": "Koop-${version}-${os}-${arch}.${ext}",
+    "portable": {
+      "artifactName": "Koop-${version}-win-${arch}-portable.${ext}"
+    },
+    "executableName": "koop"
+  },
+  "homepage": "https://github.com/tkefauver/koop"
 }

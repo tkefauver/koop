@@ -1,0 +1,166 @@
+# Builds every platform from one tag and publishes a GitHub release.
+#   git tag v0.1.0 && git push origin v0.1.0
+# Web goes to GitHub Pages. Desktop and mobile builds are unsigned (no signing
+# secrets are configured), see README "Releases".
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: 22
+
+jobs:
+  web:
+    name: Test and build web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: '1' }
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Zip web build
+        run: cd apps/web/dist && zip -qr "$GITHUB_WORKSPACE/Koop-${GITHUB_REF_NAME#v}-web.zip" .
+      - uses: actions/upload-artifact@v4
+        with: { name: web-dist, path: apps/web/dist }
+      - uses: actions/upload-artifact@v4
+        with: { name: release-web, path: 'Koop-*-web.zip' }
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: apps/web/dist }
+
+  pages:
+    name: Deploy web to GitHub Pages
+    needs: web
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  desktop:
+    name: Desktop (${{ matrix.os }})
+    needs: web
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, args: --linux }
+          - { os: windows-latest, args: --win }
+          - { os: macos-latest, args: --mac }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: web-dist, path: apps/web/dist }
+      - name: Package
+        working-directory: apps/desktop
+        run: npx electron-builder ${{ matrix.args }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-desktop-${{ matrix.os }}
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.zip
+            apps/desktop/release/*.AppImage
+            apps/desktop/release/*.deb
+          if-no-files-found: error
+
+  android:
+    name: Android
+    needs: web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - run: npm ci
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: '1' }
+      - uses: actions/download-artifact@v4
+        with: { name: web-dist, path: apps/web/dist }
+      - name: Create Android project
+        working-directory: apps/mobile
+        run: |
+          npx cap add android
+          npx -y @capacitor/assets@3 generate --android --iconBackgroundColor '#FFF7E3' --iconBackgroundColorDark '#241A12'
+          npx cap sync android
+      - name: Build APK
+        working-directory: apps/mobile/android
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          sed -i -E "s/versionName \"[^\"]+\"/versionName \"$VERSION\"/" app/build.gradle
+          ./gradlew assembleDebug
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/out/Koop-$VERSION-android.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: release-android, path: out/*.apk, if-no-files-found: error }
+
+  ios:
+    name: iOS (simulator build)
+    needs: web
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+        env: { ELECTRON_SKIP_BINARY_DOWNLOAD: '1' }
+      - uses: actions/download-artifact@v4
+        with: { name: web-dist, path: apps/web/dist }
+      - name: Create iOS project
+        working-directory: apps/mobile
+        run: |
+          npx cap add ios
+          npx -y @capacitor/assets@3 generate --ios --iconBackgroundColor '#FFF7E3'
+          PLIST=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string 'Koop syncs your notes with your devices on this network.'" $PLIST
+          /usr/libexec/PlistBuddy -c "Add :NSBonjourServices array" -c "Add :NSBonjourServices:0 string _koop._tcp" $PLIST
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${GITHUB_REF_NAME#v}" $PLIST || true
+          npx cap sync ios
+      - name: Build for simulator
+        working-directory: apps/mobile/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -20
+          APP=$(find build/Build/Products -name 'App.app' -maxdepth 3 | head -1)
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          (cd "$(dirname "$APP")" && zip -qry "$GITHUB_WORKSPACE/out/Koop-${GITHUB_REF_NAME#v}-ios-simulator.zip" App.app)
+      - uses: actions/upload-artifact@v4
+        with: { name: release-ios, path: out/*.zip, if-no-files-found: error }
+
+  release:
+    name: Publish GitHub release
+    needs: [web, pages, desktop, android, ios]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: release-*, path: dist, merge-multiple: true }
+      - run: ls -la dist
+      - name: Create release
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "Koop $GITHUB_REF_NAME" --generate-notes

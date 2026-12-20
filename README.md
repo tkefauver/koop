@@ -97,6 +97,33 @@ npx cap open android     # build/run from Android Studio / Xcode
 * **"Grab image text" (OCR)** and server-fetched rich link previews (both need cloud services). Link previews show the domain and URL only.
 * Version history.
 
+## Releases
+
+Push a version tag and GitHub Actions builds everything (`.github/workflows/release.yml`):
+
+```sh
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+| Platform | Output |
+| --- | --- |
+| Web | Deployed to GitHub Pages, plus `Koop-<v>-web.zip` |
+| Windows | `Koop-<v>-win-x64-setup.exe` installer, `Koop-<v>-win-x64-portable.exe` |
+| macOS | `.dmg` and `.zip` for Apple silicon (arm64) and Intel (x64) |
+| Linux | `.AppImage` and `.deb` |
+| Android | `Koop-<v>-android.apk` (debug-signed, for sideloading) |
+| iOS | `Koop-<v>-ios-simulator.zip` (simulator build only) |
+
+No signing secrets are configured, so:
+- macOS builds are unsigned. Right-click → Open the first time, or run `xattr -cr /Applications/Koop.app`.
+- Windows shows a SmartScreen warning ("More info → Run anyway").
+- The Android APK is debug-signed. Installing it needs "Install unknown apps" allowed; it can't go on Google Play as-is.
+- iOS needs an Apple Developer account to sign for real devices, TestFlight or the App Store. Build locally with `npm run add:ios -w @koop/mobile` then open the project in Xcode.
+
+The GitHub Pages build is served over HTTPS, so browsers block it from reaching `ws://` relays on your LAN. It syncs between tabs on the same device; for LAN sync open the copy a relay serves (`http://<ip>:47474`) or use a desktop/mobile app.
+
+Brand assets live in `brand/` (SVG sources for the egg mark and the W1 wordmark).
+
 ## Security notes
 
 * Anyone on your LAN who knows your sync-space id can join it. Treat the pairing link like a password. Use **Devices & sync → Leave and start a new sync space** to rotate it.
