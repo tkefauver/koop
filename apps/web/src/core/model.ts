@@ -193,6 +193,7 @@ export class SnapshotBuilder {
 // ---------------------------------------------------------------- operations
 
 export interface NewNote {
+  id?: string;
   title?: string;
   content?: string;
   isList?: boolean;
@@ -206,7 +207,7 @@ export interface NewNote {
 }
 
 export function createNote(db: DB, n: NewNote): string {
-  const id = randomId();
+  const id = n.id ?? randomId();
   const now = Date.now();
   db.batch(() => {
     const patch: Record<string, unknown> = {

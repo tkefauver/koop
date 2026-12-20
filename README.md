@@ -88,7 +88,7 @@ npx cap open android     # build/run from Android Studio / Xcode
 * Make a copy, copy to clipboard, download as Markdown, editor undo/redo, "Edited" time
 * Keep's **keyboard shortcuts** (`c` `l` `/` `j` `k` `J` `K` `e` `#` `f` `x` `Ctrl+A` `Ctrl+G` `Ctrl+Shift+8` `?` …)
 * Settings: new items at the bottom, move checked items to the bottom, link previews, theme, reminder default times
-* Data: JSON backup export/import, and **import from Google Takeout (Keep)**, including images and audio
+* Data: JSON backup export/import, and **import from Google Keep**: pick the Takeout `.zip` (gear menu → *Import from Google Keep*, or Settings → Data). Only the Keep folder is unpacked, so a full Takeout archive works too. The import brings in notes, checklists, colours, pinned/archived/trashed state, timestamps, labels (including `Labels.txt`), images and audio. Re-importing the same export skips notes that are already there. Loose files from an extracted export also work. (Takeout doesn't export reminders or collaborators.)
 
 ### Not implemented / different by design
 

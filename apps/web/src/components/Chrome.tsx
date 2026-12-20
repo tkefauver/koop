@@ -8,8 +8,9 @@ import {
 } from '@mdi/js';
 import { Icon, IconButton, MenuItem, Popover, usePopover } from './ui';
 import { ColorPicker, LabelPicker, ReminderPicker } from './pickers';
-import { openDialog, settings, sync, ui, useSettings, useSnapshot, useSyncStatus, useUI, View } from '../state/app';
+import { db, getSnapshot, toast, openDialog, settings, sync, ui, useSettings, useSnapshot, useSyncStatus, useUI, View } from '../state/app';
 import * as A from '../lib/actions';
+import { pickKeepImport } from '../lib/importKeep';
 import { COLORS } from '../lib/colors';
 import { useDark } from '../lib/theme';
 import * as M from '../core/model';
@@ -111,6 +112,7 @@ export function Header() {
           <MenuItem onClick={() => { gear.close(); openDialog({ kind: 'settings' }); }}>Settings</MenuItem>
           <MenuItem onClick={() => { gear.close(); openDialog({ kind: 'sync' }); }}>Devices &amp; sync</MenuItem>
           <MenuItem onClick={() => { gear.close(); settings.set({ theme: isDarkNow() ? 'light' : 'dark' }); }}>{isDarkNow() ? 'Disable dark theme' : 'Enable dark theme'}</MenuItem>
+          <MenuItem onClick={() => { gear.close(); pickKeepImport(db, getSnapshot, toast); }}>Import from Google Keep</MenuItem>
           <MenuItem onClick={() => { gear.close(); openDialog({ kind: 'shortcuts' }); }}>Keyboard shortcuts</MenuItem>
         </Popover>
       </div>

@@ -8,7 +8,7 @@ import { Icon, IconButton, Modal, Toggle } from './ui';
 import { closeDialog, db, getSnapshot, settings, sync, toast, ui, useSettings, useSnapshot, useSyncStatus, useUI } from '../state/app';
 import * as M from '../core/model';
 import { download, blobToDataUrl } from '../lib/image';
-import { importTakeout } from '../lib/importKeep';
+import { pickKeepImport } from '../lib/importKeep';
 import { fmtAgo } from '../lib/time';
 import { parsePairing } from '../sync/manager';
 import { isMac } from '../lib/platform';
@@ -148,7 +148,6 @@ function Shortcuts() {
 function SettingsDialog() {
   const st = useSettings();
   const fileRef = useRef<HTMLInputElement>(null);
-  const keepRef = useRef<HTMLInputElement>(null);
   const [bytes, setBytes] = useState(0);
   useEffect(() => setBytes(db.storageBytes()), []);
   return (
@@ -192,7 +191,7 @@ function SettingsDialog() {
         <div className="button-row">
           <button type="button" className="text-btn" onClick={() => download(`koop-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(M.exportData(db)))}>Export backup</button>
           <button type="button" className="text-btn" onClick={() => fileRef.current?.click()}>Import backup</button>
-          <button type="button" className="text-btn" onClick={() => keepRef.current?.click()}>Import from Google Keep (Takeout)</button>
+          <button type="button" className="text-btn" onClick={() => pickKeepImport(db, getSnapshot, toast)}>Import from Google Keep (Takeout zip)</button>
         </div>
         <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={async (e) => {
           const f = e.target.files?.[0];
@@ -204,13 +203,6 @@ function SettingsDialog() {
           } catch (err) {
             toast(String((err as Error).message || err));
           }
-        }} />
-        <input ref={keepRef} type="file" multiple hidden onChange={async (e) => {
-          const files = [...(e.target.files ?? [])];
-          e.target.value = '';
-          if (!files.length) return;
-          const n = await importTakeout(db, getSnapshot, files);
-          toast(n ? `Imported ${n} notes from Keep` : 'No Keep notes found. Select the .json files (and attachments) from Takeout/Keep.');
         }} />
       </section>
     </Modal>

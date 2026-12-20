@@ -15,10 +15,12 @@ export async function fileToImage(file: Blob, maxDim = 1400, quality = 0.82): Pr
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = '#fff';
-    if (file.type !== 'image/png' && file.type !== 'image/gif') ctx.fillRect(0, 0, w, h);
     ctx.drawImage(img, 0, 0, w, h);
-    const png = file.type === 'image/png' ? canvas.toDataURL('image/png') : '';
+    const png = file.type === 'image/png' || file.type === 'image/gif' ? canvas.toDataURL('image/png') : '';
+    // JPEG has no alpha: paint white behind transparent pixels instead of letting them turn black.
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, w, h);
     const jpg = canvas.toDataURL('image/jpeg', quality);
     return { data: png && png.length < jpg.length * 1.3 ? png : jpg, w, h };
   } finally {
