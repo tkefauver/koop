@@ -1,7 +1,7 @@
 {
   "name": "@koop/mobile",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Koop for iOS and Android (Capacitor)",
   "scripts": {
     "add:android": "cap add android",

@@ -1,5 +1,5 @@
 // Koop service worker: offline-first app shell.
-const CACHE = 'koop-v0.1.1';
+const CACHE = 'koop-v0.1.2';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './icon.svg', './manifest.webmanifest'])).then(() => self.skipWaiting()));
 });

@@ -1,6 +1,6 @@
 {
   "name": "@koop/relay",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Koop LAN relay: WebRTC signaling, fallback message relay, mDNS discovery and static web hosting",
   "type": "module",
   "main": "src/index.js",
