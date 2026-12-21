@@ -111,9 +111,21 @@ jobs:
           sed -i 's/proguard-android.txt/proguard-android-optimize.txt/' ../../node_modules/capacitor-zeroconf/android/build.gradle
       - name: Build APK
         working-directory: apps/mobile/android
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          ./gradlew assembleDebug
+          # Sign with the permanent key so each release installs over the last one.
+          if [ -z "$KEYSTORE_B64" ]; then echo "::error::ANDROID_KEYSTORE_BASE64 secret is missing"; exit 1; fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/koop-release.jks"
+          ./gradlew assembleDebug \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/koop-release.jks" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEYSTORE_PASSWORD"
+          rm -f "$RUNNER_TEMP/koop-release.jks"
           mkdir -p "$GITHUB_WORKSPACE/out"
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/out/Koop-$VERSION-android.apk"
       - uses: actions/upload-artifact@v4

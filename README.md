@@ -132,13 +132,13 @@ git tag v0.1.0 && git push origin v0.1.0
 | Windows | `Koop-<v>-win-x64-setup.exe` installer, `Koop-<v>-win-x64-portable.exe` |
 | macOS | `.dmg` and `.zip` for Apple silicon (arm64) and Intel (x64) |
 | Linux | `.AppImage` and `.deb` |
-| Android | `Koop-<v>-android.apk` (debug-signed, for sideloading) |
+| Android | `Koop-<v>-android.apk` (signed with the Koop release key, for sideloading) |
 | iOS | `Koop-<v>-ios-simulator.zip` (simulator build only) |
 
-No signing secrets are configured, so:
+Code signing:
 - macOS builds are unsigned. Right-click → Open the first time, or run `xattr -cr /Applications/Koop.app`.
 - Windows shows a SmartScreen warning ("More info → Run anyway").
-- The Android APK is debug-signed. Installing it needs "Install unknown apps" allowed; it can't go on Google Play as-is.
+- The Android APK is signed with a permanent Koop key, so each release installs over the previous one. The workflow reads it from the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS` secrets. Local builds use it too: `npm run build:android -w @koop/mobile` signs with `~/.koop-signing/koop-release.jks` (override with `KOOP_SIGNING_DIR`) and falls back to the debug key, with a warning, when it isn't there. Keep a backup of the keystore and its password: if both are lost, installed apps can only be updated by uninstalling. Installing needs "Install unknown apps" allowed; for Google Play you'd build a signed release bundle instead.
 - iOS needs an Apple Developer account to sign for real devices, TestFlight or the App Store. Build locally with `npm run add:ios -w @koop/mobile` then open the project in Xcode.
 
 The GitHub Pages build is served over HTTPS, so browsers block it from reaching `ws://` relays on your LAN. It syncs between tabs on the same device; for LAN sync open the copy a relay serves (`http://<ip>:47474`) or use a desktop/mobile app.

@@ -12,7 +12,8 @@
     "open:android": "cap open android",
     "open:ios": "cap open ios",
     "prepare:android": "cap sync android && npx -y @capacitor/assets@3 generate --android --iconBackgroundColor '#FFF7E3' --iconBackgroundColorDark '#241A12' && node scripts/configure-native.mjs",
-    "prepare:ios": "cap sync ios && npx -y @capacitor/assets@3 generate --ios --iconBackgroundColor '#FFF7E3' && node scripts/configure-native.mjs"
+    "prepare:ios": "cap sync ios && npx -y @capacitor/assets@3 generate --ios --iconBackgroundColor '#FFF7E3' && node scripts/configure-native.mjs",
+    "build:android": "node scripts/build-android.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",
