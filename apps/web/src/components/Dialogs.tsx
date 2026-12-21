@@ -221,20 +221,24 @@ function SyncDialog() {
   const [relay, setRelay] = useState('');
   const [pairInput, setPairInput] = useState('');
   const [link, setLink] = useState('');
+  const [appLink, setAppLink] = useState('');
+  const [qrFor, setQrFor] = useState<'app' | 'browser'>('app');
   const [qr, setQr] = useState('');
   const [scanning, setScanning] = useState(false);
 
   useEffect(() => {
     let live = true;
-    void sync.pairingLink().then(async (l) => {
+    void Promise.all([sync.pairingLink(), sync.appPairingLink()]).then(async ([web, app]) => {
       if (!live) return;
-      setLink(l);
-      setQr(await QRCode.toDataURL(l, { margin: 1, width: 220 }));
+      setLink(web);
+      setAppLink(app);
+      setQr(await QRCode.toDataURL(qrFor === 'app' ? app : web, { margin: 1, width: 220 }));
     });
     return () => {
       live = false;
     };
-  }, [cfg.space, status.relays.length]);
+  }, [cfg.space, status.relays.length, qrFor]);
+  const hosts = [...new Set(decodeURIComponent(appLink.split('&r=')[1] ?? '').split(',').map((u) => u.replace(/^wss?:\/\//, '').replace(/\/koop$/, '')).filter(Boolean))];
 
   const join = (text: string) => {
     const p = parsePairing(text);
@@ -284,7 +288,15 @@ function SyncDialog() {
         <div className="pair-grid">
           {qr && <img className="qr" src={qr} alt="Pairing QR code" width={180} height={180} />}
           <div className="grow">
-            <p className="small">Scan this code with another device's camera, or open the link on it. Opening the link joins this sync space.</p>
+            <div className="seg" role="radiogroup" aria-label="QR code is for">
+              <button type="button" role="radio" aria-checked={qrFor === 'app'} className={qrFor === 'app' ? 'on' : ''} onClick={() => setQrFor('app')}>Koop app</button>
+              <button type="button" role="radio" aria-checked={qrFor === 'browser'} className={qrFor === 'browser' ? 'on' : ''} onClick={() => setQrFor('browser')}>Web browser</button>
+            </div>
+            <p className="small">
+              {qrFor === 'app'
+                ? 'Scan with the camera on a device that has the Koop app installed. It opens Koop and joins this sync space.'
+                : 'For a device without the app: scanning opens Koop in its web browser and joins this sync space.'}
+            </p>
             {link && !link.includes('&r=') && (
               <p className="small warn" role="note">
                 <b>Other devices can't reach this one yet.</b> It isn't connected to a Koop relay, so a device that scans this code joins the sync space but has nothing to connect to. On this computer, run the Koop desktop app (it has a relay built in), or run <code>npm run relay</code> and open Koop from the address it prints, then scan again.
@@ -295,6 +307,11 @@ function SyncDialog() {
               <IconButton small icon={mdiContentCopy} label="Copy link" onClick={() => navigator.clipboard?.writeText(link).then(() => toast('Link copied'))} />
             </div>
             <div className="muted small">Sync space: <code>{cfg.space}</code></div>
+            {hosts.length > 0 && (
+              <p className="muted small">
+                Other devices reach this one at <code>{hosts.join(', ')}</code>. If they can't connect, check that they're on the same Wi-Fi network and that this computer's firewall allows Koop (TCP port {hosts[0].split(':')[1] ?? '47474'}). To test, open <code>http://{hosts[0]}/koop/info</code> in the other device's browser.
+              </p>
+            )}
           </div>
         </div>
         <h3>Join another device</h3>

@@ -35,14 +35,21 @@ const MIME = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
+// Interfaces that are rarely the network other devices are on: containers, VMs, VPNs.
+const VIRTUAL_IF = /^(docker|br-|veth|virbr|vmnet|vboxnet|vethernet|wsl|utun|tun|tap|tailscale|zt|wg|ham|llw|awdl|anpi|bridge|lxc|lxd|podman|cni|flannel|kube)/i;
+
+/** IPv4 LAN addresses, most likely to be reachable from other devices first. */
 export function lanAddresses() {
-  const out = [];
-  for (const list of Object.values(os.networkInterfaces())) {
+  const found = [];
+  for (const [name, list] of Object.entries(os.networkInterfaces())) {
     for (const a of list || []) {
-      if (a.family === 'IPv4' && !a.internal) out.push(a.address);
+      if (a.family !== 'IPv4' || a.internal || a.address.startsWith('169.254.')) continue;
+      const [x, y] = a.address.split('.').map(Number);
+      const privateRank = x === 192 && y === 168 ? 0 : x === 10 ? 1 : x === 172 && y >= 16 && y <= 31 ? 2 : 3;
+      found.push({ address: a.address, rank: (VIRTUAL_IF.test(name) ? 10 : 0) + privateRank });
     }
   }
-  return out;
+  return found.sort((a, b) => a.rank - b.rank).map((a) => a.address);
 }
 
 /**

@@ -280,6 +280,12 @@ export class SyncManager {
     return [...out];
   }
 
+  /** A koop:// link for the Koop apps: opens the app directly and carries every relay address. */
+  async appPairingLink(): Promise<string> {
+    const relays = await this.shareableRelays();
+    return `koop://pair#pair=${this.config.space}${relays.length ? `&r=${encodeURIComponent(relays.join(','))}` : ''}`;
+  }
+
   /** A link that opens Koop (when served by a relay) and joins this space. */
   async pairingLink(): Promise<string> {
     const relays = await this.shareableRelays();

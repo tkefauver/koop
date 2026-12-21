@@ -54,6 +54,9 @@ a { color: inherit; }
 code, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
 .icon { flex: none; display: block; }
 .muted { color: var(--fg-2); }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 18px; overflow: hidden; margin-bottom: 6px; }
+.seg button { padding: 6px 14px; font-size: 13px; color: var(--fg-2); }
+.seg button.on { background: rgba(255, 138, 31, .18); color: var(--fg); font-weight: 600; }
 .warn { color: var(--fg); background: rgba(255, 138, 31, .14); border-left: 3px solid #E8590C; padding: 8px 10px; border-radius: 6px; margin: 8px 0; }
 .small { font-size: 12px; }
 .grow { flex: 1; min-width: 0; }

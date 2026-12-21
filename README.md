@@ -70,7 +70,21 @@ npx cap open android     # build/run from Android Studio / Xcode
   * **Relay** (`packages/relay`): a tiny WebSocket server grouped into rooms by *sync space*. It forwards opaque messages and is used for WebRTC signaling.
   * **WebRTC data channels:** once two peers have signaled through the relay, traffic goes directly device-to-device (LAN host candidates, no STUN/TURN or internet). If the channel drops, traffic falls back to the relay. Large messages are chunked.
 * **Discovery:** relays advertise `_koop._tcp` over mDNS. The desktop app and the mobile apps (ZeroConf plugin) find and connect to every relay on the network. A plain browser can't do mDNS, so it uses the relay that served the page or one you add by hand (`192.168.1.20:47474`).
-* **Pairing:** each install starts in its own random *sync space*. The QR code or link (`http://<relay>/#pair=<space>&r=<relays>`) moves another device into your space. Existing notes on both sides are merged, not replaced.
+* **Pairing:** each install starts in its own random *sync space*. The QR code moves another device into your space. Existing notes on both sides are merged, not replaced. The QR code has two forms: `koop://pair#pair=<space>&r=<relays>` opens the Koop app, and `http://<relay>/#pair=<space>&r=<relays>` opens Koop in a browser on a device without the app. Both carry every LAN address of the relay. Real Wi-Fi/Ethernet addresses come first, Docker/VM/VPN addresses last.
+
+### Firewall
+
+Other devices connect to the relay on **TCP port 47474**, and find it over mDNS on **UDP port 5353**. If a phone times out or never sees the computer, the computer's firewall is the usual cause. To test, open `http://<computer-ip>:47474/koop/info` in the phone's browser. It should show a line starting `{"koop":true`. (Devices & sync shows the address to use.)
+
+* **Linux (ufw):** allow it from your LAN only, and change the subnet to match yours:
+  ```sh
+  sudo ufw allow from 192.168.1.0/24 to any port 47474 proto tcp
+  sudo ufw allow from 192.168.1.0/24 to any port 5353 proto udp   # automatic discovery
+  ```
+  firewalld: `sudo firewall-cmd --permanent --add-port=47474/tcp --add-service=mdns && sudo firewall-cmd --reload`
+* **Windows:** allow Koop on *Private* networks when Windows asks. If the prompt was dismissed, go to Windows Security → Firewall & network protection → Allow an app through firewall → Koop → Private. Your Wi-Fi must be set to a *Private* network profile.
+* **macOS:** System Settings → Network → Firewall → Options → set Koop to allow incoming connections.
+* **The network itself:** devices must be on the same network. Guest Wi-Fi and "client/AP isolation" on some routers block device-to-device traffic, and a phone on mobile data can't reach your LAN.
 
 ## Feature checklist (vs. Google Keep)
 
