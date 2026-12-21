@@ -10,6 +10,10 @@ import * as M from '../core/model';
 import { download, blobToDataUrl } from '../lib/image';
 import { pickKeepImport } from '../lib/importKeep';
 import { fmtAgo } from '../lib/time';
+import { StorageUsage, storageUsage } from '../state/storage';
+import { useMediaSrc } from '../lib/media';
+
+const fmtBytes = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 2 : 0)} MB`);
 import { parsePairing } from '../sync/manager';
 import { isMac, platformName } from '../lib/platform';
 import { Logo } from './Chrome';
@@ -180,8 +184,10 @@ function Shortcuts() {
 function SettingsDialog() {
   const st = useSettings();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [bytes, setBytes] = useState(0);
-  useEffect(() => setBytes(db.storageBytes()), []);
+  const [usage, setUsage] = useState<StorageUsage | null>(null);
+  useEffect(() => {
+    void storageUsage(db).then(setUsage);
+  }, []);
   return (
     <Modal onClose={closeDialog} className="settings" label="Settings">
       <div className="dialog-head">
@@ -193,6 +199,7 @@ function SettingsDialog() {
         <Toggle label="Add new items to the bottom" checked={st.addToBottom} onChange={(v) => settings.set({ addToBottom: v })} />
         <Toggle label="Move checked items to the bottom" checked={st.moveCheckedToBottom} onChange={(v) => settings.set({ moveCheckedToBottom: v })} />
         <Toggle label="Display rich link previews" checked={st.linkPreviews} onChange={(v) => settings.set({ linkPreviews: v })} />
+        <Toggle label="Notify me when a new version is available" checked={st.checkUpdates} onChange={(v) => settings.set({ checkUpdates: v })} />
       </section>
       <section>
         <h3>Theme</h3>
@@ -218,10 +225,24 @@ function SettingsDialog() {
         <h3>Data</h3>
         <div className="toggle-row">
           <span>Storage used on this device</span>
-          <span className="muted">{(bytes / 1024 / 1024).toFixed(2)} MB</span>
+          <span className="muted">
+            {usage?.used == null ? '…' : fmtBytes(usage.used)}
+            {usage?.quota ? ` of ${fmtBytes(usage.quota)} available` : ''}
+          </span>
         </div>
+        {usage && (
+          <div className="muted small">
+            {usage.kind === 'localstorage'
+              ? 'This browser has no IndexedDB, so notes are kept in localStorage (about 5 MB).'
+              : usage.persisted === null
+                ? 'Stored in IndexedDB in the app’s data on this device.'
+                : usage.persisted
+                ? 'Stored in IndexedDB. The browser keeps it permanently.'
+                : 'Stored in IndexedDB. The browser may clear it if the device runs low on space; installing Koop as an app makes that less likely.'}
+          </div>
+        )}
         <div className="button-row">
-          <button type="button" className="text-btn" onClick={() => download(`koop-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(M.exportData(db)))}>Export backup</button>
+          <button type="button" className="text-btn" onClick={async () => download(`koop-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await M.exportData(db)))}>Export backup</button>
           <button type="button" className="text-btn" onClick={() => fileRef.current?.click()}>Import backup</button>
           <button type="button" className="text-btn" onClick={() => pickKeepImport(db, getSnapshot, toast)}>Import from Google Keep (Takeout zip)</button>
         </div>
@@ -432,6 +453,11 @@ function QrScanner({ onResult, onCancel }: { onResult: (t: string) => void; onCa
 
 // ------------------------------------------------------------------ media
 
+function LightboxImage({ att }: { att: M.Att }) {
+  const src = useMediaSrc(att);
+  return src ? <img src={src} alt="" /> : <div className="att-pending" role="img" aria-label="Image syncing from another device" />;
+}
+
 function Lightbox({ noteId, attId }: { noteId: string; attId: string }) {
   const s = useSnapshot();
   const atts = M.attsOf(s, noteId).filter((a) => a.type === 'image');
@@ -456,7 +482,7 @@ function Lightbox({ noteId, attId }: { noteId: string; attId: string }) {
         <span className="grow">{idx + 1} / {atts.length}</span>
         <IconButton icon={mdiDeleteOutline} label="Delete image" onClick={() => { M.deleteAttachment(db, att.id, noteId); if (atts.length <= 1) closeDialog(); else setIdx((i) => Math.max(0, i - 1)); }} />
       </div>
-      <img src={att.data} alt="" />
+      <LightboxImage att={att} />
     </Modal>
   );
 }

@@ -2,6 +2,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { mdiClose, mdiDragVertical, mdiPlus, mdiChevronDown, mdiChevronRight, mdiAlarm, mdiRepeat, mdiDeleteOutline, mdiLinkVariant, mdiCheckboxBlankOutline, mdiCheckboxMarked, mdiFormatHeader1, mdiFormatHeader2, mdiFormatText, mdiFormatBold, mdiFormatItalic, mdiFormatUnderline, mdiFormatClear, mdiPencilOutline } from '@mdi/js';
 import { AutoTextarea, Icon, IconButton, Popover, usePopover } from './ui';
 import { ReminderPicker } from './pickers';
+import { useMediaSrc } from '../lib/media';
 import { db, getSnapshot, openDialog, settings, ui, useSettings, useSnapshot } from '../state/app';
 import * as M from '../core/model';
 import * as A from '../lib/actions';
@@ -396,11 +397,12 @@ export const Attachments = memo(function Attachments({ noteId, atts, editable, c
 });
 
 function AttImage({ noteId, att, editable }: { noteId: string; att: M.Att; editable?: boolean }) {
-  const src = att.type === 'drawing' ? renderDrawing(att.data, att.w, att.h) : att.data;
+  const media = useMediaSrc(att);
+  const src = att.type === 'drawing' ? renderDrawing(att.data, att.w, att.h) : media;
   const ratio = att.w && att.h ? att.w / att.h : 1.5;
   return (
     <div className="att" style={{ flex: `${ratio} 1 0`, aspectRatio: String(ratio) }}>
-      <img
+      {src ? <img
         src={src}
         alt={att.type === 'drawing' ? 'Drawing' : 'Image'}
         draggable={false}
@@ -410,7 +412,7 @@ function AttImage({ noteId, att, editable }: { noteId: string; att: M.Att; edita
           if (att.type === 'drawing') openDialog({ kind: 'drawing', noteId, attId: att.id });
           else openDialog({ kind: 'lightbox', noteId, attId: att.id });
         }}
-      />
+      /> : <div className="att-pending" role="img" aria-label="Image syncing from another device" />}
       {editable && (
         <div className="att-actions">
           {att.type === 'drawing' && <IconButton small icon={mdiPencilOutline} label="Edit drawing" onClick={(e) => { e.stopPropagation(); openDialog({ kind: 'drawing', noteId, attId: att.id }); }} />}
@@ -428,12 +430,17 @@ export function AudioList({ noteId, atts, editable }: { noteId: string; atts: M.
     <div className="audio-list" onClick={(e) => e.stopPropagation()}>
       {audio.map((a) => (
         <div className="audio-item" key={a.id}>
-          <audio controls src={a.data} preload="none" />
+          <AudioPlayer att={a} />
           {editable && <IconButton small icon={mdiDeleteOutline} label="Delete recording" onClick={() => M.deleteAttachment(db, a.id, noteId)} />}
         </div>
       ))}
     </div>
   );
+}
+
+function AudioPlayer({ att }: { att: M.Att }) {
+  const src = useMediaSrc(att);
+  return src ? <audio controls src={src} preload="none" /> : <span className="muted small">Recording syncing from another device…</span>;
 }
 
 // ------------------------------------------------------------------ chips

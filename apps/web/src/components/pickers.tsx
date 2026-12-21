@@ -109,6 +109,14 @@ export function LabelPicker({ noteIds }: { noteIds: string[] }) {
   );
 }
 
+function nextHour(): Date {
+  const d = new Date();
+  d.setHours(d.getHours() + 1, 0, 0, 0);
+  return d;
+}
+
+const fmtWhen = (d: Date) => d.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
 const REPEATS: { id: M.Repeat; label: string }[] = [
   { id: 'none', label: 'Does not repeat' },
   { id: 'daily', label: 'Daily' },
@@ -120,7 +128,9 @@ const REPEATS: { id: M.Repeat; label: string }[] = [
 export function ReminderPicker({ current, onSet, onClose }: { current: M.Reminder | null; onSet: (r: M.Reminder | null) => void; onClose: () => void }) {
   const [custom, setCustom] = useState(false);
   const presets = useMemo(() => reminderPresets(), []);
-  const initial = current ? new Date(current.at) : presets[0].at;
+  // A new reminder starts at the next full hour today, not the first preset
+  // (which is tomorrow morning in the evening).
+  const initial = current ? new Date(current.at) : nextHour();
   const [date, setDate] = useState(toDateInput(initial));
   const [time, setTime] = useState(toTimeInput(initial));
   const [repeat, setRepeat] = useState<M.Repeat>(current?.repeat ?? 'none');
@@ -153,10 +163,12 @@ export function ReminderPicker({ current, onSet, onClose }: { current: M.Reminde
       </div>
     );
   }
+  const [y, m, d] = date.split('-').map(Number);
+  const chosen = date && time ? atTime(new Date(y, (m || 1) - 1, d || 1), time) : null;
+  const inPast = !!chosen && chosen.getTime() <= Date.now() && repeat === 'none';
   const save = () => {
-    const [y, m, d] = date.split('-').map(Number);
-    const at = atTime(new Date(y, (m || 1) - 1, d || 1), time);
-    onSet({ at: at.getTime(), repeat });
+    if (!chosen || inPast) return;
+    onSet({ at: chosen.getTime(), repeat });
     onClose();
   };
   return (
@@ -191,8 +203,11 @@ export function ReminderPicker({ current, onSet, onClose }: { current: M.Reminde
           ))}
         </select>
       </label>
+      <div className={`picker-summary ${inPast ? 'error' : ''}`} role="status">
+        {!chosen ? 'Pick a date and time' : inPast ? `${fmtWhen(chosen)} has already passed` : `Reminds you ${fmtWhen(chosen)}`}
+      </div>
       <div className="picker-actions">
-        <button type="button" className="text-btn primary" onClick={save}>Save</button>
+        <button type="button" className="text-btn primary" onClick={save} disabled={!chosen || inPast}>Save</button>
       </div>
     </div>
   );

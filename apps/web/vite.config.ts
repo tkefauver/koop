@@ -14,14 +14,25 @@ const commit = (() => {
   }
 })();
 
+const built = new Date().toISOString();
+
+// version.json lets an open web app notice that a newer build was deployed.
+const versionFile = {
+  name: 'koop-version-file',
+  apply: 'build' as const,
+  generateBundle(this: { emitFile: (f: { type: 'asset'; fileName: string; source: string }) => void }) {
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version, commit, built }) + '\n' });
+  },
+};
+
 // base: './' so the same build works from a web server, Electron (app://) and Capacitor.
 export default defineConfig({
   base: './',
-  plugins: [react()],
+  plugins: [react(), versionFile],
   define: {
     __KOOP_VERSION__: JSON.stringify(version),
     __KOOP_COMMIT__: JSON.stringify(commit),
-    __KOOP_BUILT__: JSON.stringify(new Date().toISOString()),
+    __KOOP_BUILT__: JSON.stringify(built),
   },
   build: { outDir: 'dist', target: 'es2022', chunkSizeWarningLimit: 1024 },
   test: { environment: 'node', include: ['test/**/*.test.ts'] },

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { mdiLightbulbOutline, mdiBellOutline, mdiArchiveArrowDownOutline, mdiTrashCanOutline, mdiLabelOutline, mdiMagnify } from '@mdi/js';
-import { Header, Sidebar, SelectionBar, SearchFilters, ActiveFilters, ToastView } from './components/Chrome';
+import { mdiBellOutline, mdiArchiveArrowDownOutline, mdiTrashCanOutline, mdiLabelOutline, mdiMagnify } from '@mdi/js';
+import { Header, Sidebar, SelectionBar, SearchFilters, ActiveFilters, ToastView, UpdateBanner } from './components/Chrome';
+import { startUpdateChecks } from './lib/updates';
 import { Composer, EditorModal, startComposing } from './components/Composer';
 import { NoteGrid } from './components/NoteGrid';
 import { Dialogs } from './components/Dialogs';
@@ -38,6 +39,8 @@ function hashFor(view: View, labelId: string | null): string {
 function useRouting() {
   const view = useUI((u) => u.view);
   const labelId = useUI((u) => u.labelId);
+  useEffect(() => startUpdateChecks(), []);
+
   useEffect(() => {
     const h = location.hash;
     if (h.startsWith('#pair=')) {
@@ -210,8 +213,8 @@ function useShortcuts(visible: React.MutableRefObject<M.Note[][]>) {
 
 function Empty({ icon, text }: { icon: string; text: string }) {
   return (
-    <div className="empty-state">
-      <Icon path={icon} size={120} />
+    <div className={icon === 'logo' ? 'empty-state brand' : 'empty-state'}>
+      {icon === 'logo' ? <img className="empty-logo" src="./icon.svg" alt="" width={120} height={120} /> : <Icon path={icon} size={120} />}
       <p>{text}</p>
     </div>
   );
@@ -250,7 +253,7 @@ export default function App() {
       case 'notes': {
         composer = true;
         sections = pinOthers(live.filter((n) => !n.archived));
-        empty = { icon: mdiLightbulbOutline, text: 'Notes you add appear here' };
+        empty = { icon: 'logo', text: 'Notes you add appear here' };
         break;
       }
       case 'reminders': {
@@ -328,6 +331,7 @@ export default function App() {
       </div>
       <EditorModal />
       <Dialogs />
+      <UpdateBanner />
       <ToastView />
     </div>
   );

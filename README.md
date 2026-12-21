@@ -1,6 +1,6 @@
 # Koop
 
-Koop is a local-first notes app modelled on Google Keep. Notes live on each device, in `localStorage`. Devices on the same local network sync with each other **peer-to-peer**: no cloud, no account.
+Koop is a local-first notes app modelled on Google Keep. Notes live on each device, in IndexedDB. Devices on the same local network sync with each other **peer-to-peer**: no cloud, no account.
 
 One React + TypeScript codebase runs everywhere:
 
@@ -46,11 +46,13 @@ The desktop app runs a relay on port 47474 (or the next free one). It keeps runn
 npm run build
 cd apps/mobile
 npx cap add android      # and/or: npx cap add ios   (macOS + Xcode)
-npx cap sync
+npm run prepare:android  # or prepare:ios. Run again after changing the web app, icons or native config
 npx cap open android     # build/run from Android Studio / Xcode
 ```
 
-**iOS:** add these entries to `ios/App/App/Info.plist` so the app can reach and discover LAN relays:
+`prepare:android` / `prepare:ios` do what the release workflow does: sync the web build and plugins, regenerate the launcher icons from `apps/mobile/assets/`, and apply `scripts/configure-native.mjs`. That script registers `koop://` links, adds the Android 17+ local-network permission and request, reports dark mode to the page, and adds the iOS local-network keys. The native projects are generated and git-ignored, so re-run it rather than editing them by hand.
+
+**iOS:** `prepare:ios` adds these entries to `ios/App/App/Info.plist` so the app can reach and discover LAN relays (shown here for reference):
 
 ```xml
 <key>NSLocalNetworkUsageDescription</key><string>Koop syncs your notes with your devices on this network.</string>
@@ -63,12 +65,15 @@ npx cap open android     # build/run from Android Studio / Xcode
 ## How sync works
 
 * **Data model:** every note, checklist item, label and attachment is an *entity*: a map of fields. Each field is a last-writer-wins register stamped with a **hybrid logical clock** (`apps/web/src/core/hlc.ts`, `db.ts`). Merging is per field, commutative and idempotent. Two devices that edit different fields of the same note, or different checklist items, both keep their changes. Deletes are tombstones.
-* **Storage:** one `localStorage` key per entity (`koop:e:<id>`), written in a debounced batch, so an edit only rewrites the record that changed. Images are downscaled (max 1400 px, JPEG) before they are stored. Settings shows the storage used.
+* **Storage** (`core/idb.ts`, `state/storage.ts`): IndexedDB, so space is limited by free disk rather than localStorage's ~5–10 MB. Each entity is one record in the `ents` store, written in a debounced batch, so an edit only rewrites the record that changed. Koop asks the browser to keep its data permanently (`navigator.storage.persist()`). Settings shows the space used and available. Small settings (theme, sync config, the device id) stay in localStorage. Where IndexedDB is unavailable, Koop falls back to localStorage.
+* **Media** (`core/blobs.ts`): images and audio are saved as `Blob`s in a `blobs` store, keyed by a hash of their content. The attachment record holds only a small reference (`{$blob, head, size}`), so notes load fast and memory use doesn't grow with photos. Media is read from disk only when shown. Copies of a note share the same blob, and blobs that no note references are deleted. Images are downscaled (max 1400 px, JPEG) before they are stored.
+* **Upgrading from 0.1.x:** on first launch, entities in localStorage are moved into IndexedDB with their timestamps unchanged, and media becomes blobs. The localStorage keys are removed only after the write succeeds.
 * **Protocol** (`sync/engine.ts`): on connect, peers swap `hello` and a `digest` (entity id → newest timestamp). Each side then pushes what the other lacks and asks for what it lacks. After that, every change is gossiped to all peers. So device A ↔ desktop B ↔ phone C converge even if A and C never connect directly.
 * **Transports:**
   * `BroadcastChannel`: other tabs on the same device.
   * **Relay** (`packages/relay`): a tiny WebSocket server grouped into rooms by *sync space*. It forwards opaque messages and is used for WebRTC signaling.
   * **WebRTC data channels:** once two peers have signaled through the relay, traffic goes directly device-to-device (LAN host candidates, no STUN/TURN or internet). If the channel drops, traffic falls back to the relay. Large messages are chunked.
+* **Media sync:** devices exchange blob references in the normal entity sync, then fetch the bytes they lack with `bget` / `blob` messages. Each blob is checked against its hash. Devices on 0.1.x (no `blobs` capability in `hello`) receive full data URLs as before, so mixed versions still sync.
 * **Discovery:** relays advertise `_koop._tcp` over mDNS. The desktop app and the mobile apps (ZeroConf plugin) find and connect to every relay on the network. A plain browser can't do mDNS, so it uses the relay that served the page or one you add by hand (`192.168.1.20:47474`).
 * **Pairing:** each install starts in its own random *sync space*. The QR code moves another device into your space. Existing notes on both sides are merged, not replaced. The QR code has two forms: `koop://pair#pair=<space>&r=<relays>` opens the Koop app, and `http://<relay>/#pair=<space>&r=<relays>` opens Koop in a browser on a device without the app. Both carry every LAN address of the relay. Real Wi-Fi/Ethernet addresses come first, Docker/VM/VPN addresses last.
 
@@ -112,6 +117,8 @@ Other devices connect to the relay on **TCP port 47474**, and find it over mDNS 
 * Version history.
 
 ## Releases
+
+**Update notifications:** installed apps check the latest GitHub release shortly after launch and every 6 hours, and offer **Download** when it's newer (the APK on Android, the release page elsewhere). The web app compares itself with the `version.json` deployed next to it and offers **Reload** after a new deploy. "Later" hides that version; Settings → "Notify me when a new version is available" turns checks off.
 
 Push a version tag and GitHub Actions builds everything (`.github/workflows/release.yml`):
 

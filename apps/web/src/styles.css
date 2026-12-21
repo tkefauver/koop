@@ -147,11 +147,13 @@ code, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 /* ============================================================ note form (composer + editor) */
 .note-form { display: flex; flex-direction: column; border-radius: var(--radius); background-color: var(--bg); position: relative; min-height: 0; }
 .composer .note-form { border-radius: var(--radius); }
-.form-scroll { overflow-y: auto; min-height: 0; flex: 1; }
+.form-scroll { overflow-y: auto; overflow-x: hidden; min-height: 0; min-width: 0; flex: 1; }
 .form-title-row { display: flex; align-items: flex-start; padding: 10px 4px 0 16px; }
 .note-title {
   flex: 1; border: 0; outline: none; background: transparent; resize: none; overflow: hidden; padding: 4px 0;
   font-family: var(--font); font-size: 16px; font-weight: 500; line-height: 1.5rem; color: var(--fg); min-height: 32px;
+  /* A textarea's natural width is 20 characters (~400px at the editor's 22px), which would widen narrow screens. */
+  min-width: 0; width: 0;
 }
 .editor .note-title { font-size: 22px; line-height: 28px; padding-top: 6px; }
 .note-title::placeholder { color: var(--fg-2); }
@@ -226,13 +228,13 @@ code, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 .active-filters { max-width: 600px; margin: 0 auto 16px; display: flex; gap: 8px; }
 .active-filters .chip-x { display: inline-flex; }
 
-.link-previews { display: flex; flex-direction: column; border-top: 1px solid rgba(0, 0, 0, 0.08); }
-.link-preview { display: flex; align-items: center; gap: 12px; padding: 8px 12px; text-decoration: none; min-width: 0; }
+.link-previews { display: flex; flex-direction: column; min-width: 0; max-width: 100%; overflow: hidden; border-top: 1px solid rgba(0, 0, 0, 0.08); }
+.link-preview { display: flex; align-items: center; gap: 12px; padding: 8px 12px; text-decoration: none; min-width: 0; max-width: 100%; }
 .link-preview + .link-preview { border-top: 1px solid rgba(0, 0, 0, 0.08); }
 .link-preview:hover { background: var(--hover); }
 .lp-icon { width: 36px; height: 36px; border-radius: 4px; background: var(--hover); display: flex; align-items: center; justify-content: center; color: var(--fg-2); flex: none; }
-.lp-text { display: flex; flex-direction: column; min-width: 0; }
-.lp-host { font-weight: 500; font-size: 13px; }
+.lp-text { display: flex; flex-direction: column; flex: 1; min-width: 0; overflow: hidden; }
+.lp-host { font-weight: 500; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lp-url { font-size: 12px; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ============================================================ grid + cards */
@@ -289,7 +291,7 @@ code, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 }
 [data-theme='dark'] .editor-backdrop { background: rgba(0, 0, 0, 0.6); }
 .editor-modal { width: 600px; max-width: 100%; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); display: flex; animation: pop 0.18s ease-out; }
-.editor-modal .note-form { width: 100%; box-shadow: 0 1px 3px rgba(0,0,0,.4), 0 6px 24px rgba(0,0,0,.25); max-height: 100%; }
+.editor-modal .note-form { width: 100%; min-width: 0; box-shadow: 0 1px 3px rgba(0,0,0,.4), 0 6px 24px rgba(0,0,0,.25); max-height: 100%; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes pop { from { transform: scale(0.96); opacity: 0; } }
 
@@ -417,6 +419,8 @@ code { background: var(--hover); padding: 1px 4px; border-radius: 3px; word-brea
 /* ============================================================ misc views */
 .empty-state { display: flex; flex-direction: column; align-items: center; color: var(--fg-3); margin-top: 12vh; opacity: 0.6; }
 .empty-state .icon { opacity: 0.35; }
+.empty-state.brand { opacity: 1; }
+.empty-state .empty-logo { filter: grayscale(1); opacity: 0.35; }
 .empty-state p { font-family: var(--font); font-size: 22px; color: var(--fg-2); margin: 16px 0; text-align: center; }
 .trash-banner { display: flex; align-items: center; justify-content: center; gap: 16px; font-style: italic; font-size: 17px; color: var(--fg); margin-bottom: 32px; flex-wrap: wrap; text-align: center; }
 
@@ -460,6 +464,11 @@ code { background: var(--hover); padding: 1px 4px; border-radius: 3px; word-brea
   .app-header.searching .search-box { display: flex; position: absolute; left: 8px; right: 8px; top: calc(4px + env(safe-area-inset-top)); margin: 0; z-index: 2; max-width: none; background: var(--bg); box-shadow: var(--shadow-1); }
   .mobile-search { display: inline-flex !important; }
   .header-right .icon-btn { width: 40px; height: 40px; }
+  /* Keep the editor toolbar on one row: buttons share the width and shrink down to 32px. */
+  .form-footer { flex-wrap: nowrap; padding: 4px; gap: 0; }
+  .form-footer .note-toolbar { flex-wrap: nowrap; min-width: 0; gap: 0; justify-content: space-between; }
+  .form-footer .note-toolbar .icon-btn { flex: 0 1 40px; min-width: 32px; width: 40px; height: 40px; }
+  .form-footer .close-btn { flex: none; padding-left: 12px; padding-right: 12px; }
   .sidebar, .sidebar.collapsed, .sidebar.expanded { width: var(--sidebar-w); transform: translateX(-100%); transition: transform 0.2s ease; box-shadow: none; z-index: 50; top: 0; padding-top: calc(16px + env(safe-area-inset-top)); }
   .sidebar.collapsed:hover { width: var(--sidebar-w); }
   .sidebar.collapsed:not(:hover) .nav-item { width: auto; margin-left: 0; padding-left: 24px; border-radius: 0 24px 24px 0; }
@@ -500,3 +509,26 @@ code { background: var(--hover); padding: 1px 4px; border-radius: 3px; word-brea
 .about-facts dt { color: var(--fg-2); }
 .about-facts dd { margin: 0; }
 .about-facts a { color: inherit; }
+
+/* Media that hasn't arrived from another device yet */
+.att-pending { width: 100%; height: 100%; min-height: 80px; background: repeating-linear-gradient(45deg, rgba(128,128,128,.10) 0 10px, rgba(128,128,128,.18) 10px 20px); }
+
+.picker-summary { font-size: 13px; color: var(--fg-2); margin: 4px 0 2px; }
+.picker-summary.error { color: #d93025; }
+[data-theme='dark'] .picker-summary.error { color: #f28b82; }
+.picker-actions .text-btn:disabled { opacity: .4; cursor: default; }
+
+/* While a dialog or an open note is showing, the page behind it doesn't scroll. */
+html:has(.modal-backdrop, .editor-backdrop, .drawer-scrim), html:has(.modal-backdrop, .editor-backdrop, .drawer-scrim) body { overflow: hidden; }
+.modal-backdrop, .editor-backdrop { overscroll-behavior: contain; touch-action: pan-y; }
+.modal, .form-scroll, .sidebar { overscroll-behavior: contain; }
+.drawer-scrim { touch-action: none; }
+
+.update-banner {
+  position: fixed; right: 24px; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 1900; background: var(--toast-bg); color: var(--bg);
+  border-radius: 4px; padding: 6px 8px 6px 16px; display: flex; align-items: center; gap: 10px; box-shadow: var(--shadow-2);
+  max-width: calc(100vw - 48px); font-size: 14px; animation: slideup 0.2s ease-out;
+}
+.update-banner a.text-btn { text-decoration: none; }
+.update-later { color: var(--bg) !important; opacity: 0.8; }
+@media (max-width: 767px) { .update-banner { left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); } .update-text { flex: 1; } }

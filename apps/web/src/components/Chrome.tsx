@@ -4,12 +4,13 @@ import {
   mdiMenu, mdiMagnify, mdiClose, mdiRefresh, mdiViewGridOutline, mdiViewAgendaOutline, mdiCogOutline, mdiLightbulbOutline,
   mdiBellOutline, mdiLabelOutline, mdiPencilOutline, mdiArchiveArrowDownOutline, mdiTrashCanOutline, mdiAccessPointNetwork,
   mdiAccessPointNetworkOff, mdiPin, mdiPinOutline, mdiBellPlusOutline, mdiPaletteOutline, mdiDotsVertical, mdiArchiveArrowUpOutline,
-  mdiCheckboxMarkedOutline, mdiImageOutline, mdiBrushVariant, mdiLinkVariant, mdiMicrophoneOutline, mdiArrowLeft, mdiDeleteForeverOutline, mdiDeleteRestore,
+  mdiCheckboxMarkedOutline, mdiImageOutline, mdiBrushVariant, mdiLinkVariant, mdiMicrophoneOutline, mdiArrowLeft, mdiDeleteForeverOutline, mdiDeleteRestore, mdiUpdate,
 } from '@mdi/js';
 import { Icon, IconButton, MenuItem, Popover, usePopover } from './ui';
 import { ColorPicker, LabelPicker, ReminderPicker } from './pickers';
 import { db, getSnapshot, toast, openDialog, settings, sync, ui, useSettings, useSnapshot, useSyncStatus, useUI, View } from '../state/app';
 import * as A from '../lib/actions';
+import { dismissUpdate, useUpdate } from '../lib/updates';
 import { pickKeepImport } from '../lib/importKeep';
 import { COLORS } from '../lib/colors';
 import { useDark } from '../lib/theme';
@@ -307,3 +308,21 @@ export function ToastView() {
   );
 }
 
+
+/** Shown when a newer build exists: reload for the web app, download for installed apps. */
+export function UpdateBanner() {
+  const u = useUpdate();
+  if (!u) return null;
+  return (
+    <div className="update-banner" role="status">
+      <Icon path={mdiUpdate} size={20} />
+      <span className="update-text">{u.kind === 'reload' ? 'A new version of Koop is ready.' : `Koop ${u.version} is available.`}</span>
+      {u.kind === 'reload' ? (
+        <button type="button" className="text-btn toast-action" onClick={() => location.reload()}>Reload</button>
+      ) : (
+        <a className="text-btn toast-action" href={u.url} target="_blank" rel="noreferrer" onClick={dismissUpdate}>Download</a>
+      )}
+      <button type="button" className="text-btn update-later" onClick={dismissUpdate}>Later</button>
+    </div>
+  );
+}

@@ -1,10 +1,11 @@
 // Application singletons and React bindings.
 import { useSyncExternalStore } from 'react';
-import { DB, LocalStorageKV } from '../core/db';
+import { openStorage } from './storage';
 import { SnapshotBuilder, Snapshot, SearchFilter } from '../core/model';
 import { SyncManager, SyncStatus } from '../sync/manager';
 
-export const db = new DB(new LocalStorageKV());
+// Loads every note from IndexedDB before the app renders (top-level await).
+export const db = await openStorage();
 export const snapshots = new SnapshotBuilder(db);
 export const sync = new SyncManager(db);
 
@@ -72,6 +73,7 @@ export interface Settings {
   afternoon: string;
   evening: string;
   sidebarPinned: boolean;
+  checkUpdates: boolean;
 }
 
 export const settings = createStore<Settings>(
@@ -85,6 +87,7 @@ export const settings = createStore<Settings>(
     afternoon: '13:00',
     evening: '18:00',
     sidebarPinned: true,
+    checkUpdates: true,
   },
   'koop:settings',
 );

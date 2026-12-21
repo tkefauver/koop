@@ -48,12 +48,12 @@ describe('CRDT database', () => {
     expect(JSON.stringify(a.get('n1'))).toBe(JSON.stringify(b.get('n1')));
   });
 
-  it('persists and reloads entities', () => {
+  it('persists and reloads entities', async () => {
     const kv = new MemoryKV();
     const a = new DB(kv);
     const s = new SnapshotBuilder(a);
     const id = createNote(a, { title: 'persist me', isList: true, items: [{ text: 'one' }, { text: 'two' }] });
-    a.flush();
+    await a.flush();
     const b = new DB(kv);
     expect(b.node).toBe(a.node);
     const sb = new SnapshotBuilder(b).get();

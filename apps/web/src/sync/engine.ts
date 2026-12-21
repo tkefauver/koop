@@ -5,17 +5,26 @@
 //   digest {t:'digest', d: {entityId: newestFieldHlc}}
 //   need   {t:'need', ids: string[]}
 //   ents   {t:'ents', e: Entity[]}
+//   bget   {t:'bget', h: string[]}               (peers with the 'blobs' capability)
+//   blob   {t:'blob', head: string, b64: string}
 //
 // On connect both sides exchange digests. Each side pushes entities the other
 // is missing or has older, and requests ones it is missing. After that, every
 // local or remote change is broadcast to all other peers (gossip), so devices
 // connected through different relays still converge.
+//
+// Media: entities hold BlobRefs instead of data URLs (core/blobs.ts). Peers that
+// advertise caps:['blobs'] in hello receive the refs and fetch missing bytes
+// with bget/blob. Older peers without it get entities with the refs hydrated
+// back into data URLs, exactly as before.
 
 import { DB, Entity, entityMaxT } from '../core/db';
+import { blobToBase64, isBlobRef } from '../core/blobs';
 import { KIND_PRIORITY, Link } from './link';
 
 export const PROTOCOL_VERSION = 1;
 const BATCH_BYTES = 400_000;
+const CAPS = ['blobs'];
 
 export interface PeerInfo {
   node: string;
@@ -24,6 +33,7 @@ export interface PeerInfo {
   links: Link[];
   lastSync: number;
   via: string;
+  blobs: boolean;
 }
 
 interface Hello {
@@ -33,6 +43,7 @@ interface Hello {
   name: string;
   space: string;
   platform: string;
+  caps?: string[];
 }
 
 export interface EngineOptions {
@@ -49,6 +60,9 @@ export class SyncEngine {
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private listeners = new Set<() => void>();
   private unsub: () => void;
+  private unsubBlobs: () => void;
+  /** Blob hashes requested from peers and not yet received. */
+  private requested = new Set<string>();
   lastActivity = 0;
 
   constructor(private readonly db: DB, public opts: EngineOptions) {
@@ -62,6 +76,7 @@ export class SyncEngine {
       }
       this.scheduleFlush(origin.local ? 120 : 30);
     });
+    this.unsubBlobs = db.subscribeBlobs((h) => this.requested.delete(h));
   }
 
   get node() {
@@ -87,6 +102,7 @@ export class SyncEngine {
       name: this.opts.name,
       space: this.opts.space,
       platform: this.opts.platform,
+      caps: CAPS,
     };
     link.send(hello);
   }
@@ -110,6 +126,7 @@ export class SyncEngine {
 
   destroy() {
     this.unsub();
+    this.unsubBlobs();
     if (this.flushTimer) clearTimeout(this.flushTimer);
     for (const l of [...this.linkNode.keys()]) l.close();
   }
@@ -131,12 +148,19 @@ export class SyncEngine {
         const node = this.linkNode.get(link);
         if (!node) return;
         const ents = (m.e as Entity[]) || [];
-        this.db.merge(ents, node);
+        const changed = this.db.merge(ents, node);
         const p = this.peers.get(node);
         if (p) p.lastSync = Date.now();
+        if (p?.blobs && changed.size) this.requestMissingFrom(link, ents);
         this.emit();
         return;
       }
+      case 'bget':
+        if (!this.linkNode.has(link)) return;
+        return void this.sendBlobs(link, Array.isArray(m.h) ? (m.h as string[]) : []);
+      case 'blob':
+        if (!this.linkNode.has(link) || typeof m.head !== 'string' || typeof m.b64 !== 'string') return;
+        return void this.db.receiveBlob(m.head, m.b64).catch(() => {});
     }
   }
 
@@ -152,15 +176,51 @@ export class SyncEngine {
     this.linkNode.set(link, h.node);
     let p = this.peers.get(h.node);
     if (!p) {
-      p = { node: h.node, name: h.name, platform: h.platform, links: [], lastSync: 0, via: link.kind };
+      p = { node: h.node, name: h.name, platform: h.platform, links: [], lastSync: 0, via: link.kind, blobs: false };
       this.peers.set(h.node, p);
     }
+    p.blobs = Array.isArray(h.caps) && h.caps.includes('blobs');
     p.name = h.name;
     p.platform = h.platform;
     if (!p.links.includes(link)) p.links.push(link);
     p.via = bestLink(p.links).kind;
     this.sendDigest(link);
+    if (p.blobs) void this.requestAllMissing(link);
     this.emit();
+  }
+
+  /** Ask this peer for every blob we reference but don't have. */
+  private async requestAllMissing(link: Link) {
+    const missing = await this.db.missingBlobs();
+    if (missing.length) link.send({ t: 'bget', h: missing });
+  }
+
+  /** Ask for blobs referenced by just-merged entities that we don't have. */
+  private async requestMissingFrom(link: Link, ents: Entity[]) {
+    const want: string[] = [];
+    for (const e of ents) {
+      for (const fld of Object.values(e.f ?? {})) {
+        if (isBlobRef(fld.v) && !this.requested.has(fld.v.$blob) && !(await this.db.blobs.has(fld.v.$blob))) want.push(fld.v.$blob);
+      }
+    }
+    if (!want.length) return;
+    for (const h of want) this.requested.add(h);
+    link.send({ t: 'bget', h: want });
+  }
+
+  /** Ask every capable peer for a blob (e.g. when the UI needs one that's missing). */
+  requestBlob(hash: string) {
+    for (const p of this.peers.values()) if (p.blobs) bestLink(p.links).send({ t: 'bget', h: [hash] });
+  }
+
+  private async sendBlobs(link: Link, hashes: string[]) {
+    const refs = this.db.referencedBlobs();
+    for (const h of hashes) {
+      const ref = refs.get(h);
+      const blob = ref && (await this.db.blobs.get(h));
+      if (!ref || !blob) continue;
+      link.send({ t: 'blob', head: ref.head, b64: await blobToBase64(blob) });
+    }
   }
 
   private sendDigest(link: Link) {
@@ -188,11 +248,19 @@ export class SyncEngine {
   }
 
   private sendEntities(link: Link, ids: string[]) {
+    const node = this.linkNode.get(link);
+    const p = node ? this.peers.get(node) : undefined;
     let batch: Entity[] = [];
     let size = 0;
+    const legacy: Entity[] = [];
     for (const id of ids) {
       const e = this.db.get(id);
       if (!e) continue;
+      // Older peers don't understand BlobRefs: send them the data URLs instead.
+      if (p && !p.blobs && hasBlobRef(e)) {
+        legacy.push(e);
+        continue;
+      }
       const approx = estimateSize(e);
       if (batch.length && size + approx > BATCH_BYTES) {
         link.send({ t: 'ents', e: batch });
@@ -203,6 +271,11 @@ export class SyncEngine {
       size += approx;
     }
     if (batch.length) link.send({ t: 'ents', e: batch });
+    if (legacy.length) void this.sendHydrated(link, legacy);
+  }
+
+  private async sendHydrated(link: Link, ents: Entity[]) {
+    for (const e of ents) link.send({ t: 'ents', e: [await this.db.hydrate(e)] });
   }
 
   private scheduleFlush(ms: number) {
@@ -226,6 +299,11 @@ export class SyncEngine {
 
 export function bestLink(links: Link[]): Link {
   return links.reduce((a, b) => (KIND_PRIORITY[b.kind] < KIND_PRIORITY[a.kind] ? b : a));
+}
+
+function hasBlobRef(e: Entity): boolean {
+  for (const k in e.f) if (isBlobRef(e.f[k].v)) return true;
+  return false;
 }
 
 function estimateSize(e: Entity): number {

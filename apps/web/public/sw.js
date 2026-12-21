@@ -1,5 +1,5 @@
 // Koop service worker: offline-first app shell.
-const CACHE = 'koop-v0.1.3';
+const CACHE = 'koop-v0.1.4';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './icon.svg', './manifest.webmanifest'])).then(() => self.skipWaiting()));
 });
@@ -9,7 +9,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/koop')) return;
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/koop') || url.pathname.endsWith('/version.json')) return;
   if (req.mode === 'navigate') {
     // network first so updates arrive, cache fallback for offline
     e.respondWith(fetch(req).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); return res; }).catch(() => caches.match('./index.html')));

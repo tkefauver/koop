@@ -1,6 +1,7 @@
 // Typed views over the CRDT entities plus all note operations.
 
 import { DB, Entity, randomId } from './db';
+import { BlobRef, isBlobRef } from './blobs';
 
 export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
 export interface Reminder {
@@ -48,7 +49,8 @@ export interface Att {
   id: string;
   note: string;
   type: AttType;
-  data: string; // data URL for image/audio; JSON stroke list for drawings
+  data: string; // small inline data URL (legacy), or JSON stroke list for drawings; '' when media is in `blob`
+  blob?: BlobRef; // image/audio bytes in the blob store (see core/blobs.ts)
   w: number;
   h: number;
   created: number;
@@ -104,6 +106,7 @@ const toAtt = (e: Entity): Att => ({
   note: str(e, 'note'),
   type: (str(e, 'type', 'image') as AttType),
   data: str(e, 'data'),
+  blob: isBlobRef(e.f.data?.v) ? e.f.data.v : undefined,
   w: num(e, 'w'),
   h: num(e, 'h'),
   created: num(e, 'created'),
@@ -294,7 +297,7 @@ export function copyNote(db: DB, s: Snapshot, id: string): string | null {
       labels: n.labels,
       archived: n.archived,
     });
-    for (const a of attsOf(s, id)) addAttachment(db, newId, a.type, a.data, a.w, a.h);
+    for (const a of attsOf(s, id)) addAttachment(db, newId, a.type, a.blob ?? a.data, a.w, a.h);
   });
   return newId;
 }
@@ -451,7 +454,8 @@ export function deleteLabel(db: DB, s: Snapshot, id: string) {
 
 // ---- attachments
 
-export function addAttachment(db: DB, noteId: string, type: AttType, data: string, w = 0, h = 0): string {
+/** `data`: a data URL (stored as a blob when large), drawing JSON, or an existing BlobRef. */
+export function addAttachment(db: DB, noteId: string, type: AttType, data: string | BlobRef, w = 0, h = 0): string {
   const id = randomId();
   db.batch(() => {
     db.set(id, 'att', { note: noteId, type, data, w, h, created: Date.now() });
@@ -562,8 +566,11 @@ export function isNoteEmpty(s: Snapshot, n: Note) {
 
 // ---- export / import
 
-export function exportData(db: DB) {
-  return { app: 'koop', version: 1, exportedAt: new Date().toISOString(), entities: [...db.ents.values()] };
+/** A self-contained backup: media blobs are written back inline as data URLs. */
+export async function exportData(db: DB) {
+  const entities: Entity[] = [];
+  for (const e of db.ents.values()) entities.push(await db.hydrate(e));
+  return { app: 'koop', version: 1, exportedAt: new Date().toISOString(), entities };
 }
 
 export function importData(db: DB, data: unknown): number {
