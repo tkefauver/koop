@@ -1,97 +1,15 @@
 {
   "name": "@koop/desktop",
   "private": true,
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Koop desktop app (Windows, macOS, Linux)",
   "author": {
     "name": "Koop"
   },
   "main": "main.mjs",
-  "scripts": {
-    "start": "electron .",
-    "dist": "electron-builder --publish never",
-    "dist:win": "electron-builder --win --publish never",
-    "dist:mac": "electron-builder --mac --publish never",
-    "dist:linux": "electron-builder --linux --publish never"
-  },
   "dependencies": {
-    "@koop/relay": "0.1.2"
+    "@koop/relay": "0.1.3"
   },
-  "devDependencies": {
-    "electron": "^45.8.2",
-    "electron-builder": "^26.18.0"
-  },
-  "build": {
-    "appId": "app.koop.desktop",
-    "productName": "Koop",
-    "directories": {
-      "output": "release"
-    },
-    "files": [
-      "main.mjs",
-      "preload.cjs",
-      "icon.png",
-      "package.json"
-    ],
-    "extraResources": [
-      {
-        "from": "../web/dist",
-        "to": "web"
-      }
-    ],
-    "mac": {
-      "category": "public.app-category.productivity",
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "arm64",
-            "x64"
-          ]
-        },
-        {
-          "target": "zip",
-          "arch": [
-            "arm64",
-            "x64"
-          ]
-        }
-      ],
-      "extendInfo": {
-        "NSLocalNetworkUsageDescription": "Koop syncs your notes with your other devices on the local network.",
-        "NSBonjourServices": [
-          "_koop._tcp"
-        ]
-      }
-    },
-    "win": {
-      "target": [
-        "nsis",
-        "portable"
-      ],
-      "artifactName": "Koop-${version}-win-${arch}-setup.${ext}"
-    },
-    "linux": {
-      "target": [
-        "AppImage",
-        "deb"
-      ],
-      "category": "Office",
-      "maintainer": "Koop <noreply@github.com>",
-      "executableName": "koop"
-    },
-    "electronVersion": "45.8.2",
-    "artifactName": "Koop-${version}-${os}-${arch}.${ext}",
-    "portable": {
-      "artifactName": "Koop-${version}-win-${arch}-portable.${ext}"
-    },
-    "executableName": "koop",
-    "publish": {
-      "provider": "github",
-      "owner": "tkefauver",
-      "repo": "koop",
-      "releaseType": "release"
-    }
-  },
-  "homepage": "https://github.com/tkefauver/koop"
+  "homepage": "https://github.com/tkefauver/koop",
+  "desktopName": "koop.desktop"
 }

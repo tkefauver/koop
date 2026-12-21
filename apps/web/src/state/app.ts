@@ -104,6 +104,7 @@ export type Dialog =
   | null
   | { kind: 'labels' }
   | { kind: 'shortcuts' }
+  | { kind: 'about' }
   | { kind: 'settings' }
   | { kind: 'sync' }
   | { kind: 'drawing'; noteId: string | null; attId?: string }

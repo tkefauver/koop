@@ -489,3 +489,14 @@ code { background: var(--hover); padding: 1px 4px; border-radius: 3px; word-brea
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* About */
+.about { max-width: 400px; }
+.about-logo { padding: 0; }
+.about-logo .wordmark { height: 44px; }
+.about .dialog-actions a { text-decoration: none; }
+.about-version { font-size: 18px; font-weight: 500; margin: 4px 0 8px; }
+.about-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 16px 0; font-size: 14px; }
+.about-facts dt { color: var(--fg-2); }
+.about-facts dd { margin: 0; }
+.about-facts a { color: inherit; }

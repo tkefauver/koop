@@ -11,7 +11,8 @@ import { download, blobToDataUrl } from '../lib/image';
 import { pickKeepImport } from '../lib/importKeep';
 import { fmtAgo } from '../lib/time';
 import { parsePairing } from '../sync/manager';
-import { isMac } from '../lib/platform';
+import { isMac, platformName } from '../lib/platform';
+import { Logo } from './Chrome';
 import { DrawingDialog } from './Drawing';
 
 export function Dialogs() {
@@ -20,6 +21,7 @@ export function Dialogs() {
   switch (d.kind) {
     case 'labels': return <EditLabels />;
     case 'shortcuts': return <Shortcuts />;
+    case 'about': return <About />;
     case 'settings': return <SettingsDialog />;
     case 'sync': return <SyncDialog />;
     case 'drawing': return <DrawingDialog noteId={d.noteId} attId={d.attId} />;
@@ -118,6 +120,36 @@ const SHORTCUTS: [string, [string, string][]][] = [
   ['Actions', [['e', 'Archive note'], ['#', 'Delete note'], ['f', 'Pin or unpin note'], ['x', 'Select note'], [`${MOD} + Shift + 8`, 'Toggle checkboxes'], [`Esc or ${MOD} + Enter`, 'Finish editing']]],
   ['Editing', [[`${MOD} + ] / [`, 'Indent / dedent list item'], ['Tab / Shift + Tab', 'Indent / dedent list item'], [`${MOD} + b / i / u`, 'Bold / italic / underline']]],
 ];
+
+const REPO = 'https://github.com/tkefauver/koop';
+const PLATFORM_LABEL: Record<string, string> = { electron: 'Desktop app', android: 'Android app', ios: 'iOS app', web: 'Web' };
+
+function About() {
+  const commit = __KOOP_COMMIT__;
+  const built = new Date(__KOOP_BUILT__);
+  const platform = PLATFORM_LABEL[platformName()] ?? platformName();
+  const info = `Koop ${__KOOP_VERSION__}${commit ? ` (${commit})` : ''} · ${platform} · built ${built.toISOString().slice(0, 10)}`;
+  return (
+    <Modal onClose={closeDialog} className="about" label="About Koop">
+      <div className="dialog-head">
+        <span className="logo about-logo"><Logo /></span>
+        <IconButton icon={mdiClose} label="Close" onClick={closeDialog} />
+      </div>
+      <p className="about-version">Version {__KOOP_VERSION__}</p>
+      <p className="muted small">Local-first notes that sync directly between your devices on your own network. No cloud, no account.</p>
+      <dl className="about-facts">
+        <dt>Build</dt><dd>{commit ? <a href={`${REPO}/commit/${commit}`} target="_blank" rel="noreferrer"><code>{commit}</code></a> : 'local'}</dd>
+        <dt>Built</dt><dd>{built.toLocaleString()}</dd>
+        <dt>Platform</dt><dd>{platform}</dd>
+      </dl>
+      <div className="dialog-actions">
+        <a className="text-btn" href={`${REPO}/releases/tag/v${__KOOP_VERSION__}`} target="_blank" rel="noreferrer">Release notes</a>
+        <button type="button" className="text-btn" onClick={() => navigator.clipboard?.writeText(info).then(() => toast('Version info copied'))}>Copy version info</button>
+        <button type="button" className="text-btn primary" autoFocus onClick={closeDialog}>Close</button>
+      </div>
+    </Modal>
+  );
+}
 
 function Shortcuts() {
   return (
@@ -238,6 +270,8 @@ function SyncDialog() {
       live = false;
     };
   }, [cfg.space, status.relays.length, qrFor]);
+  // The link box shows the same link as the QR code.
+  const shown = qrFor === 'app' ? appLink : link;
   const hosts = [...new Set(decodeURIComponent(appLink.split('&r=')[1] ?? '').split(',').map((u) => u.replace(/^wss?:\/\//, '').replace(/\/koop$/, '')).filter(Boolean))];
 
   const join = (text: string) => {
@@ -303,8 +337,8 @@ function SyncDialog() {
               </p>
             )}
             <div className="copy-row">
-              <input readOnly value={link} aria-label="Pairing link" onFocus={(e) => e.currentTarget.select()} />
-              <IconButton small icon={mdiContentCopy} label="Copy link" onClick={() => navigator.clipboard?.writeText(link).then(() => toast('Link copied'))} />
+              <input readOnly value={shown} aria-label="Pairing link" onFocus={(e) => e.currentTarget.select()} />
+              <IconButton small icon={mdiContentCopy} label="Copy link" onClick={() => navigator.clipboard?.writeText(shown).then(() => toast('Link copied'))} />
             </div>
             <div className="muted small">Sync space: <code>{cfg.space}</code></div>
             {hosts.length > 0 && (

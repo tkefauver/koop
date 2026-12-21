@@ -107,6 +107,7 @@ export function Header() {
           <MenuItem onClick={() => { gear.close(); settings.set({ theme: isDarkNow() ? 'light' : 'dark' }); }}>{isDarkNow() ? 'Disable dark theme' : 'Enable dark theme'}</MenuItem>
           <MenuItem onClick={() => { gear.close(); pickKeepImport(db, getSnapshot, toast); }}>Import from Google Keep</MenuItem>
           <MenuItem onClick={() => { gear.close(); openDialog({ kind: 'shortcuts' }); }}>Keyboard shortcuts</MenuItem>
+          <MenuItem onClick={() => { gear.close(); openDialog({ kind: 'about' }); }}>About Koop</MenuItem>
         </Popover>
       </div>
     </header>
