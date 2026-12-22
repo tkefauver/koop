@@ -168,7 +168,8 @@ export async function importKeep(db: DB, snap: () => M.Snapshot, input: File[], 
       db.set(id, 'note', { created, edited, order: edited ?? created, ...(n.isTrashed ? { trashed: true, trashedAt: Date.now() } : {}) });
     });
 
-    for (const a of n.attachments ?? []) {
+    for (const [ai, a] of (n.attachments ?? []).entries()) {
+      const attId = `${id}.a${ai + 1}`; // fixed, like the note's id, so re-imports on other devices match
       const name = baseName(a.filePath);
       const file = byName.get(name) ?? byName.get(name.replace(/\.jpeg$/i, '.jpg')) ?? byName.get(name.replace(/\.jpg$/i, '.jpeg'));
       if (!file) {
@@ -178,10 +179,10 @@ export async function importKeep(db: DB, snap: () => M.Snapshot, input: File[], 
       try {
         if (a.mimetype.startsWith('image/')) {
           const img = await processImage(file);
-          M.addAttachment(db, id, 'image', img.data, img.w, img.h);
+          M.addAttachment(db, id, 'image', img.data, img.w, img.h, attId);
           result.attachments++;
         } else if (a.mimetype.startsWith('audio/') && file.size <= MAX_AUDIO_BYTES) {
-          M.addAttachment(db, id, 'audio', await toDataUrl(file, a.mimetype));
+          M.addAttachment(db, id, 'audio', await toDataUrl(file, a.mimetype), 0, 0, attId);
           result.attachments++;
         } else {
           result.failedAttachments++;

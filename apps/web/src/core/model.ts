@@ -230,7 +230,9 @@ export function createNote(db: DB, n: NewNote): string {
     for (const l of n.labels ?? []) patch['l:' + l] = true;
     db.set(id, 'note', patch);
     (n.items ?? []).forEach((it, i) => {
-      db.set(randomId(), 'item', { note: id, text: it.text, checked: !!it.checked, order: i + 1, indent: it.indent ?? 0 });
+      // A note with a fixed id (an import) gets fixed item ids too, so importing the
+      // same note on two devices produces the same items instead of two copies.
+      db.set(n.id ? `${id}.i${i + 1}` : randomId(), 'item', { note: id, text: it.text, checked: !!it.checked, order: i + 1, indent: it.indent ?? 0 });
     });
   });
   return id;
@@ -455,8 +457,8 @@ export function deleteLabel(db: DB, s: Snapshot, id: string) {
 // ---- attachments
 
 /** `data`: a data URL (stored as a blob when large), drawing JSON, or an existing BlobRef. */
-export function addAttachment(db: DB, noteId: string, type: AttType, data: string | BlobRef, w = 0, h = 0): string {
-  const id = randomId();
+export function addAttachment(db: DB, noteId: string, type: AttType, data: string | BlobRef, w = 0, h = 0, fixedId?: string): string {
+  const id = fixedId ?? randomId();
   db.batch(() => {
     db.set(id, 'att', { note: noteId, type, data, w, h, created: Date.now() });
     touchNote(db, noteId);
@@ -577,4 +579,72 @@ export function importData(db: DB, data: unknown): number {
   const d = data as { app?: string; entities?: Entity[] };
   if (!d || d.app !== 'koop' || !Array.isArray(d.entities)) throw new Error('Not a Koop export file');
   return db.merge(d.entities).size;
+}
+
+// ---- repair
+
+/**
+ * Removes the copies made when the same Google Keep export was imported on more
+ * than one device by a version that gave imported items and attachments random ids.
+ * Only notes from an import (id starting "keep") are touched. Items count as copies
+ * when they have the same text at the same position; attachments when they hold the
+ * same media. Every device keeps the same copy (the lowest id), so devices that run
+ * this at the same time agree. The kept item takes the most recent checked state.
+ * Returns how many copies were removed.
+ */
+export function removeImportDuplicates(db: DB, s: Snapshot): number {
+  let removed = 0;
+  const stamp = (id: string, f: string) => db.get(id)?.f[f]?.t ?? '';
+  db.batch(() => {
+    for (const note of s.notes) {
+      if (!note.id.startsWith('keep')) continue;
+      const groups = new Map<string, Item[]>();
+      for (const it of itemsOf(s, note.id)) {
+        const k = `${it.order}\u0000${it.indent}\u0000${it.text}`;
+        (groups.get(k) ?? groups.set(k, []).get(k)!).push(it);
+      }
+      for (const g of groups.values()) {
+        if (g.length < 2) continue;
+        g.sort((a, b) => (a.id < b.id ? -1 : 1));
+        const [keep, ...rest] = g;
+        const latest = g.reduce((a, b) => (stamp(b.id, 'checked') > stamp(a.id, 'checked') ? b : a));
+        if (latest.checked !== keep.checked) db.set(keep.id, 'item', { checked: latest.checked });
+        for (const it of rest) db.set(it.id, 'item', { deleted: true, text: '' });
+        removed += rest.length;
+      }
+      // Re-encoded images differ byte for byte between devices, so first compare the
+      // sets each device added: identical type/size sequences are the same import.
+      const byNode = new Map<string, Att[]>();
+      for (const a of attsOf(s, note.id)) {
+        const node = stamp(a.id, 'note').split('.').pop() ?? '';
+        (byNode.get(node) ?? byNode.set(node, []).get(node)!).push(a);
+      }
+      // Compared as a multiset: images added in the same millisecond have no reliable order.
+      const shape = (g: Att[]) => g.map((a) => `${a.type}:${a.w}x${a.h}`).sort().join(',');
+      const sets = [...byNode.entries()].sort(([a], [b]) => (a < b ? -1 : 1));
+      const dropped = new Set<string>();
+      for (let i = 0; i < sets.length; i++) {
+        if (dropped.has(sets[i][0])) continue;
+        for (let j = i + 1; j < sets.length; j++) {
+          if (dropped.has(sets[j][0]) || shape(sets[i][1]) !== shape(sets[j][1])) continue;
+          for (const a of sets[j][1]) db.set(a.id, 'att', { deleted: true, data: '' });
+          removed += sets[j][1].length;
+          dropped.add(sets[j][0]);
+        }
+      }
+      const media = new Map<string, Att[]>();
+      for (const a of attsOf(s, note.id)) {
+        if (dropped.has(stamp(a.id, 'note').split('.').pop() ?? '')) continue;
+        const k = `${a.type}\u0000${a.blob?.$blob ?? a.data}`;
+        (media.get(k) ?? media.set(k, []).get(k)!).push(a);
+      }
+      for (const g of media.values()) {
+        if (g.length < 2) continue;
+        g.sort((a, b) => (a.id < b.id ? -1 : 1));
+        for (const a of g.slice(1)) db.set(a.id, 'att', { deleted: true, data: '' });
+        removed += g.length - 1;
+      }
+    }
+  });
+  return removed;
 }

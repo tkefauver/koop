@@ -1,6 +1,6 @@
 // The editable note surface used by both the composer and the editor modal.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { mdiPin, mdiPinOutline } from '@mdi/js';
+import { mdiArrowLeft, mdiPin, mdiPinOutline } from '@mdi/js';
 import { AutoTextarea, IconButton } from './ui';
 import { Attachments, AudioList, Checklist, Chips, FormatMenu, LinkPreviews, RichText } from './NoteBody';
 import { NoteToolbar, addImages } from './NoteToolbar';
@@ -100,6 +100,7 @@ export function NoteForm({ noteId, ensureId, mode, onClose, focus }: {
   onClose: () => void;
   focus?: 'title' | 'body' | 'list';
 }) {
+  const [scrolled, setScrolled] = useState(false);
   const s = useSnapshot();
   const dark = useDark();
   const note = noteId ? s.noteById.get(noteId) : undefined;
@@ -149,7 +150,21 @@ export function NoteForm({ noteId, ensureId, mode, onClose, focus }: {
         void addImages(ensure(), e.dataTransfer.files);
       }}
     >
-      <div className="form-scroll">
+      <div className="form-scroll" onScroll={mode === 'editor' ? (e) => setScrolled(e.currentTarget.scrollTop > 0) : undefined}>
+        {mode === 'editor' && (
+          // Phone layout: back on the left, pin on the right, title on the line below.
+          <div className={`editor-topbar ${scrolled ? 'scrolled' : ''}`}>
+            <IconButton icon={mdiArrowLeft} label="Back" onClick={onClose} />
+            {!readOnly && (
+              <IconButton
+                className={`pin-btn ${note?.pinned ? 'pinned' : ''}`}
+                icon={note?.pinned ? mdiPin : mdiPinOutline}
+                label={note?.pinned ? 'Unpin note' : 'Pin note'}
+                onClick={() => A.togglePin([ensure()])}
+              />
+            )}
+          </div>
+        )}
         {noteId && <Attachments noteId={noteId} atts={atts} editable={!readOnly} />}
         <div className="form-title-row">
           <AutoTextarea

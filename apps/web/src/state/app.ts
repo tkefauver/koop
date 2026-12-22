@@ -1,7 +1,7 @@
 // Application singletons and React bindings.
 import { useSyncExternalStore } from 'react';
 import { openStorage } from './storage';
-import { SnapshotBuilder, Snapshot, SearchFilter } from '../core/model';
+import { SnapshotBuilder, Snapshot, SearchFilter, removeImportDuplicates } from '../core/model';
 import { SyncManager, SyncStatus } from '../sync/manager';
 
 // Loads every note from IndexedDB before the app renders (top-level await).
@@ -158,3 +158,17 @@ export const openDialog = (d: Dialog) => ui.set({ dialog: d });
 export const closeDialog = () => ui.set({ dialog: null });
 
 db.onQuotaError = () => toast('Storage is full. Remove large images or drawings to keep saving changes.');
+
+// Clean up copies left by importing the same Keep export on several devices with an
+// older version: at startup, and a few seconds after changes arrive from a peer.
+let dedupeTimer: ReturnType<typeof setTimeout> | null = null;
+const dedupe = () => {
+  dedupeTimer = null;
+  const n = removeImportDuplicates(db, snapshots.get());
+  if (n) console.info(`Koop: removed ${n} duplicate imported item${n === 1 ? '' : 's'}`);
+};
+setTimeout(dedupe, 1500);
+db.subscribe((_ids, origin) => {
+  if (origin.local || dedupeTimer) return;
+  dedupeTimer = setTimeout(dedupe, 3000);
+});

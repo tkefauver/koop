@@ -148,6 +148,7 @@ code, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 .note-form { display: flex; flex-direction: column; border-radius: var(--radius); background-color: var(--bg); position: relative; min-height: 0; }
 .composer .note-form { border-radius: var(--radius); }
 .form-scroll { overflow-y: auto; overflow-x: hidden; min-height: 0; min-width: 0; flex: 1; }
+.editor-topbar { display: none; }
 .form-title-row { display: flex; align-items: flex-start; padding: 10px 4px 0 16px; }
 .note-title {
   flex: 1; border: 0; outline: none; background: transparent; resize: none; overflow: hidden; padding: 4px 0;
@@ -464,6 +465,19 @@ code { background: var(--hover); padding: 1px 4px; border-radius: 3px; word-brea
   .app-header.searching .search-box { display: flex; position: absolute; left: 8px; right: 8px; top: calc(4px + env(safe-area-inset-top)); margin: 0; z-index: 2; max-width: none; background: var(--bg); box-shadow: var(--shadow-1); }
   .mobile-search { display: inline-flex !important; }
   .header-right .icon-btn { width: 40px; height: 40px; }
+  /* Open note on a phone: a back/pin bar on top, the title below it, and more room at the edges. */
+  .mode-editor .editor-topbar {
+    display: flex; align-items: center; justify-content: space-between; padding: 8px 20px 4px; margin: 0 -12px;
+    position: sticky; top: 0; z-index: 3; background-color: inherit; /* stays at the top while the note scrolls */
+  }
+  .mode-editor .form-scroll { background-color: inherit; }
+  .mode-editor .editor-topbar.scrolled { box-shadow: 0 1px 0 var(--border); }
+  .mode-editor .form-title-row .pin-btn { display: none; }
+  .mode-editor .close-btn { display: none; } /* the back arrow closes the note */
+  .mode-editor .form-scroll { padding: 0 12px 12px; }
+  .mode-editor .form-title-row { padding: 4px 12px 0 16px; }
+  .mode-editor .form-footer { padding: 6px 12px; }
+  .mode-editor .edited { padding-right: 20px; }
   /* Keep the editor toolbar on one row: buttons share the width and shrink down to 32px. */
   .form-footer { flex-wrap: nowrap; padding: 4px; gap: 0; }
   .form-footer .note-toolbar { flex-wrap: nowrap; min-width: 0; gap: 0; justify-content: space-between; }
