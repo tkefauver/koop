@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { mdiBellOutline, mdiArchiveArrowDownOutline, mdiTrashCanOutline, mdiLabelOutline, mdiMagnify } from '@mdi/js';
+import { mdiPlus, mdiBellOutline, mdiArchiveArrowDownOutline, mdiTrashCanOutline, mdiLabelOutline, mdiMagnify } from '@mdi/js';
 import { Header, Sidebar, SelectionBar, SearchFilters, ActiveFilters, ToastView, UpdateBanner } from './components/Chrome';
 import { startUpdateChecks } from './lib/updates';
 import { Composer, EditorModal, startComposing } from './components/Composer';
@@ -329,6 +329,21 @@ export default function App() {
           {!content.sections.length && content.empty && content.banner !== 'filters' && <Empty {...content.empty} />}
         </main>
       </div>
+      {content.composer && (
+        <button
+          type="button"
+          className="fab"
+          aria-label="Add note"
+          title="Add note"
+          onClick={() => {
+            document.getElementById('main')?.scrollTo({ top: 0, behavior: 'smooth' });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            startComposing('note');
+          }}
+        >
+          <Icon path={mdiPlus} size={32} />
+        </button>
+      )}
       <EditorModal />
       <Dialogs />
       <UpdateBanner />

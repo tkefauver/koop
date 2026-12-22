@@ -434,9 +434,21 @@ export function createLabel(db: DB, s: Snapshot, name: string): string | null {
   if (!clean) return null;
   const existing = s.labels.find((l) => l.name.toLowerCase() === clean.toLowerCase());
   if (existing) return existing.id;
-  const id = randomId();
-  db.set(id, 'label', { name: clean });
+  // Same name gives the same id on every device, so labels created separately
+  // (for example by importing one Keep export on two devices) merge in sync.
+  const id = labelIdFor(clean);
+  db.set(id, 'label', { name: clean, deleted: false });
   return id;
+}
+
+export function labelIdFor(name: string): string {
+  let h1 = 0x811c9dc5, h2 = 0x01000193;
+  for (const ch of name.trim().toLowerCase()) {
+    const c = ch.codePointAt(0)!;
+    h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ c, 0x5bd1e995) >>> 0;
+  }
+  return 'lb' + h1.toString(36) + h2.toString(36);
 }
 
 export function renameLabel(db: DB, s: Snapshot, id: string, name: string): boolean {
@@ -643,6 +655,35 @@ export function removeImportDuplicates(db: DB, s: Snapshot): number {
         g.sort((a, b) => (a.id < b.id ? -1 : 1));
         for (const a of g.slice(1)) db.set(a.id, 'att', { deleted: true, data: '' });
         removed += g.length - 1;
+      }
+    }
+  });
+  removed += mergeDuplicateLabels(db, s);
+  return removed;
+}
+
+// Labels with the same name (ignoring case) are merged into the one with the
+// lowest id: notes are moved onto it and the others are deleted. Every device
+// picks the same survivor, so the repair converges.
+export function mergeDuplicateLabels(db: DB, s: Snapshot): number {
+  const groups = new Map<string, Label[]>();
+  for (const l of s.labels) {
+    const k = l.name.trim().toLowerCase();
+    (groups.get(k) ?? groups.set(k, []).get(k)!).push(l);
+  }
+  let removed = 0;
+  db.batch(() => {
+    for (const g of groups.values()) {
+      if (g.length < 2) continue;
+      g.sort((a, b) => (a.id < b.id ? -1 : 1));
+      const [keep, ...rest] = g;
+      for (const dup of rest) {
+        for (const n of s.notes) {
+          if (!n.labels.includes(dup.id)) continue;
+          db.set(n.id, 'note', { ['l:' + keep.id]: true, ['l:' + dup.id]: false });
+        }
+        db.set(dup.id, 'label', { deleted: true });
+        removed++;
       }
     }
   });

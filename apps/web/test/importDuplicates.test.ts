@@ -72,3 +72,25 @@ describe('importing the same Keep export on several devices', () => {
     expect(a.db.digest()).toEqual(b.db.digest());
   });
 });
+
+describe('duplicate labels', () => {
+  it('merges labels with the same name and moves notes onto the survivor', async () => {
+    const { mergeDuplicateLabels, createLabel } = await import('../src/core/model');
+    const a = device('QQ'), b = device('Ug');
+    // Old behaviour: each device made "Work" with its own random id.
+    a.db.set('lbzzz', 'label', { name: 'Work' });
+    b.db.set('lbaaa', 'label', { name: 'work' });
+    const na = createNote(a.db, { title: 'A', labels: ['lbzzz'] });
+    const nb = createNote(b.db, { title: 'B', labels: ['lbaaa'] });
+    exchange(a.db, b.db);
+    expect(mergeDuplicateLabels(a.db, a.sb.get())).toBe(1);
+    expect(mergeDuplicateLabels(b.db, b.sb.get())).toBe(1);
+    exchange(a.db, b.db);
+    const s = a.sb.get();
+    expect(s.labels.map((l) => l.id)).toEqual(['lbaaa']);
+    expect(s.noteById.get(na)!.labels).toEqual(['lbaaa']);
+    expect(s.noteById.get(nb)!.labels).toEqual(['lbaaa']);
+    // New labels get the same id on every device, so they never duplicate.
+    expect(createLabel(a.db, device('x').sb.get(), 'Home')).toBe(createLabel(b.db, device('y').sb.get(), ' home '));
+  });
+});
