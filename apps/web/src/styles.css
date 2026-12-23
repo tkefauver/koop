@@ -152,11 +152,11 @@ code, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 .form-title-row { display: flex; align-items: flex-start; padding: 10px 4px 0 16px; }
 .note-title {
   flex: 1; border: 0; outline: none; background: transparent; resize: none; overflow: hidden; padding: 4px 0;
-  font-family: var(--font); font-size: 16px; font-weight: 500; line-height: 1.5rem; color: var(--fg); min-height: 32px;
+  font-family: var(--font); font-size: 21px; font-weight: 500; line-height: 28px; color: var(--fg); min-height: 32px;
   /* A textarea's natural width is 20 characters (~400px at the editor's 22px), which would widen narrow screens. */
   min-width: 0; width: 0;
 }
-.editor .note-title { font-size: 22px; line-height: 28px; padding-top: 6px; }
+.mode-editor .note-title { padding-top: 6px; }
 .note-title::placeholder { color: var(--fg-2); }
 .form-title-row .pin-btn { margin-top: -6px; }
 .pin-btn.pinned { color: var(--fg); }
@@ -231,6 +231,7 @@ code, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 
 .link-previews { display: flex; flex-direction: column; min-width: 0; max-width: 100%; overflow: hidden; border-top: 1px solid rgba(0, 0, 0, 0.08); }
 .link-preview { display: flex; align-items: center; gap: 12px; padding: 8px 12px; text-decoration: none; min-width: 0; max-width: 100%; }
+.lp-favicon { width: 20px; height: 20px; object-fit: contain; border-radius: 3px; display: block; }
 .link-preview + .link-preview { border-top: 1px solid rgba(0, 0, 0, 0.08); }
 .link-preview:hover { background: var(--hover); }
 .lp-icon { width: 36px; height: 36px; border-radius: 4px; background: var(--hover); display: flex; align-items: center; justify-content: center; color: var(--fg-2); flex: none; }
@@ -256,7 +257,7 @@ code, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 .note-card.selected { border: 2px solid var(--fg); margin: -1px; }
 .note-card.hidden-open { opacity: 0; }
 .card-body { padding: 12px 16px 4px; min-height: 30px; }
-.card-title { font-family: var(--font); font-size: 16px; font-weight: 500; line-height: 1.5rem; padding-right: 24px; margin-bottom: 4px; word-wrap: break-word; overflow-wrap: anywhere; }
+.card-title { font-family: var(--font); font-size: 21px; font-weight: 500; line-height: 28px; padding-right: 24px; margin-bottom: 4px; word-wrap: break-word; overflow-wrap: anywhere; }
 .note-content.preview { font-size: 14px; line-height: 1.25rem; max-height: 22.5rem; overflow: hidden; white-space: pre-wrap; letter-spacing: 0.01428571em; }
 .note-content.preview h1 { font-size: 1.35em; }
 .card-list { padding: 2px 0; }
@@ -558,5 +559,5 @@ html:has(.modal-backdrop, .editor-backdrop, .drawer-scrim), html:has(.modal-back
 .fab:active { transform: scale(.95); }
 .fab:focus-visible { outline: 3px solid #ff8a1f; outline-offset: 2px; }
 html:has(.update-banner) .fab { bottom: calc(96px + env(safe-area-inset-bottom)); }
-html:has(.editor-backdrop, .modal-backdrop, .drawer-scrim, .composer.open) .fab,
+html:has(.editor-backdrop, .modal-backdrop, .drawer-scrim) .fab,
 .app.selecting .fab { display: none; }

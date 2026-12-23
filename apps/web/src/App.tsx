@@ -335,6 +335,7 @@ export default function App() {
           className="fab"
           aria-label="Add note"
           title="Add note"
+          onPointerDown={(e) => e.stopPropagation()}
           onClick={() => {
             document.getElementById('main')?.scrollTo({ top: 0, behavior: 'smooth' });
             window.scrollTo({ top: 0, behavior: 'smooth' });

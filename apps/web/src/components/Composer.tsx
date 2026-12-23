@@ -27,6 +27,16 @@ export function finishComposing() {
 }
 
 export function startComposing(kind: 'note' | 'list') {
+  // Already open (for example left open after the keyboard was dismissed):
+  // bring it back into view and focus it, keeping the draft as it is.
+  const open = document.querySelector<HTMLElement>('.composer.open');
+  if (open) {
+    // The composer sits at the top of the page, under the app header.
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const field = open.querySelector<HTMLElement>('[contenteditable="true"]') ?? open.querySelector<HTMLElement>('textarea');
+    field?.focus({ preventScroll: true });
+    return;
+  }
   composerSignal.fire(kind);
 }
 

@@ -497,7 +497,7 @@ export function LinkPreviews({ note, items }: { note: M.Note; items: M.Item[] })
         }
         return (
           <a key={u} className="link-preview" href={u} target="_blank" rel="noopener noreferrer">
-            <span className="lp-icon"><Icon path={mdiLinkVariant} size={20} /></span>
+            <span className="lp-icon"><LinkIcon url={u} /></span>
             <span className="lp-text">
               <span className="lp-host">{host}</span>
               <span className="lp-url">{u}</span>
@@ -512,4 +512,41 @@ export function LinkPreviews({ note, items }: { note: M.Note; items: M.Item[] })
 /** Read-only rich content for cards, with clickable links. */
 export function ContentPreview({ html }: { html: string }) {
   return <div className="note-content preview" dangerouslySetInnerHTML={{ __html: linkify(sanitize(html)) }} />;
+}
+
+// The site's own favicon when it has one, the generic link icon otherwise.
+// Sites whose favicon failed to load are remembered so they aren't retried.
+const failedFavicons = new Set<string>();
+function LinkIcon({ url }: { url: string }) {
+  let src = '';
+  try {
+    const u = new URL(url);
+    if (u.protocol === 'http:' || u.protocol === 'https:') src = `${u.origin}/favicon.ico`;
+  } catch {
+    /* not a URL */
+  }
+  const [failed, setFailed] = useState(() => !src || failedFavicons.has(src));
+  if (failed) return <Icon path={mdiLinkVariant} size={20} />;
+  return (
+    <img
+      className="lp-favicon"
+      src={src}
+      alt=""
+      width={20}
+      height={20}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onLoad={(e) => {
+        // Some servers answer with an empty or 1x1 image instead of a 404.
+        if (e.currentTarget.naturalWidth < 2) {
+          failedFavicons.add(src);
+          setFailed(true);
+        }
+      }}
+      onError={() => {
+        failedFavicons.add(src);
+        setFailed(true);
+      }}
+    />
+  );
 }
