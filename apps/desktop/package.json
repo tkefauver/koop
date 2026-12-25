@@ -1,7 +1,7 @@
 {
   "name": "@koop/desktop",
   "private": true,
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "Koop desktop app (Windows, macOS, Linux)",
   "author": {
     "name": "Koop"
@@ -15,7 +15,7 @@
     "dist:linux": "electron-builder --linux --publish never"
   },
   "dependencies": {
-    "@koop/relay": "0.1.8"
+    "@koop/relay": "0.1.9"
   },
   "devDependencies": {
     "electron": "^45.8.2",
