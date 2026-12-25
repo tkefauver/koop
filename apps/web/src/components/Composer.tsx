@@ -26,7 +26,15 @@ export function finishComposing() {
   ui.set({ composing: null });
 }
 
-export function startComposing(kind: 'note' | 'list') {
+export function startComposing(kind: 'note' | 'list', fresh = false) {
+  // A specific note type was picked while a draft is open: finish that draft
+  // (an empty one is discarded) and start the new one.
+  if (fresh && document.querySelector('.composer.open')) {
+    composerSignal.close?.();
+    setTimeout(() => composerSignal.fire(kind), 0);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
   // Already open (for example left open after the keyboard was dismissed):
   // bring it back into view and focus it, keeping the draft as it is.
   const open = document.querySelector<HTMLElement>('.composer.open');
@@ -43,6 +51,7 @@ export function startComposing(kind: 'note' | 'list') {
 // Lets keyboard shortcuts open the composer.
 const composerSignal = {
   fn: null as ((k: 'note' | 'list') => void) | null,
+  close: null as (() => void) | null,
   fire(k: 'note' | 'list') {
     this.fn?.(k);
   },
@@ -82,8 +91,10 @@ export function Composer() {
 
   useEffect(() => {
     composerSignal.fn = begin;
+    composerSignal.close = close;
     return () => {
       composerSignal.fn = null;
+      composerSignal.close = null;
     };
   });
 

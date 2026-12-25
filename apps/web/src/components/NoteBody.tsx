@@ -301,7 +301,7 @@ export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: s
       >
         {!readOnly && (!it.checked || !st.moveCheckedToBottom) ? (
           <span className="drag-handle" onPointerDown={(e) => startDrag(e, it)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={() => setDrag(null)} title="Drag to reorder">
-            <Icon path={mdiDragVertical} size={18} />
+            <Icon path={mdiDragVertical} size={28} />
           </span>
         ) : (
           <span className="drag-handle placeholder" />

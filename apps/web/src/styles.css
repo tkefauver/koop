@@ -180,15 +180,15 @@ code, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 
 /* ============================================================ checklist */
 .checklist { padding: 6px 0 4px; }
-.check-row { display: flex; align-items: flex-start; min-height: 32px; padding-right: 4px; position: relative; border-top: 1px solid transparent; border-bottom: 1px solid transparent; }
+.check-row { display: flex; align-items: flex-start; min-height: 32px; padding: 3px 4px 3px 0; position: relative; border-top: 1px solid transparent; border-bottom: 1px solid transparent; }
 .check-row.indent { padding-left: 24px; }
 .check-row:focus-within, .check-row:hover { border-color: var(--border); }
 .check-row.new-item, .check-row.new-item:hover { border-color: transparent; }
 .check-row.new-item:focus-within { border-color: var(--border); }
 .check-row.dragging { z-index: 5; background: var(--bg); box-shadow: var(--shadow-2); position: relative; }
-.check-row.drop-before::before, .drop-line { content: ''; display: block; height: 2px; background: var(--accent); position: absolute; left: 24px; right: 8px; top: -2px; }
-.drop-line { position: relative; margin: 0 8px 0 24px; left: 0; }
-.drag-handle { width: 24px; height: 32px; display: flex; align-items: center; justify-content: center; color: var(--fg-3); cursor: grab; opacity: 0; touch-action: none; flex: none; }
+.check-row.drop-before::before, .drop-line { content: ''; display: block; height: 2px; background: var(--accent); position: absolute; left: 32px; right: 8px; top: -2px; }
+.drop-line { position: relative; margin: 0 8px 0 32px; left: 0; }
+.drag-handle { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: var(--fg-3); cursor: grab; opacity: 0; touch-action: none; flex: none; }
 .check-row:hover .drag-handle, .check-row:focus-within .drag-handle { opacity: 1; }
 .drag-handle.placeholder { cursor: default; }
 .check-box { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: var(--fg-2); flex: none; }
@@ -261,7 +261,7 @@ code, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 .note-content.preview { font-size: 14px; line-height: 1.25rem; max-height: 22.5rem; overflow: hidden; white-space: pre-wrap; letter-spacing: 0.01428571em; }
 .note-content.preview h1 { font-size: 1.35em; }
 .card-list { padding: 2px 0; }
-.card-item { display: flex; align-items: flex-start; font-size: 14px; line-height: 20px; margin-left: -8px; }
+.card-item { display: flex; align-items: flex-start; font-size: 14px; line-height: 20px; margin-left: -8px; padding: 2px 0; }
 .card-item.indent { padding-left: 20px; }
 .card-item .check-box { width: 28px; height: 22px; }
 .card-item-text { padding-top: 1px; word-wrap: break-word; overflow-wrap: anywhere; min-width: 0; }
@@ -561,3 +561,23 @@ html:has(.modal-backdrop, .editor-backdrop, .drawer-scrim), html:has(.modal-back
 html:has(.update-banner) .fab { bottom: calc(96px + env(safe-area-inset-bottom)); }
 html:has(.editor-backdrop, .modal-backdrop, .drawer-scrim) .fab,
 .app.selecting .fab { display: none; }
+
+/* Note-type menu above the add button (phones). */
+.fab-scrim { position: fixed; inset: 0; z-index: 898; background: rgba(0, 0, 0, 0.32); animation: fadein 0.15s ease-out; }
+.fab-menu {
+  position: fixed; right: calc(28px + env(safe-area-inset-right)); bottom: calc(100px + env(safe-area-inset-bottom)); z-index: 901;
+  display: flex; flex-direction: column; align-items: stretch; gap: 4px; animation: slideup 0.15s ease-out;
+  background: var(--bg); border-radius: 20px; padding: 8px; min-width: 180px;
+  box-shadow: 0 4px 12px rgba(0,0,0,.2), 0 12px 32px rgba(0,0,0,.18);
+}
+html:has(.update-banner) .fab-menu { bottom: calc(172px + env(safe-area-inset-bottom)); }
+.fab-item {
+  display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 16px; border: none; background: none;
+  padding: 10px 16px; border-radius: 14px; cursor: pointer; font: inherit; color: var(--fg); text-align: left;
+}
+.fab-item:hover, .fab-item:focus-visible { background: var(--hover); outline: none; }
+.fab-item:active { background: var(--hover); }
+.fab-item-label { font-size: 16px; font-weight: 500; }
+.fab-item-icon { display: grid; place-items: center; color: var(--fg-2); }
+.fab.open { background: #ffb81f; }
+@keyframes fadein { from { opacity: 0; } }

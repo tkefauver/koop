@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { mdiPlus, mdiBellOutline, mdiArchiveArrowDownOutline, mdiTrashCanOutline, mdiLabelOutline, mdiMagnify } from '@mdi/js';
+import { mdiBellOutline, mdiArchiveArrowDownOutline, mdiTrashCanOutline, mdiLabelOutline, mdiMagnify } from '@mdi/js';
 import { Header, Sidebar, SelectionBar, SearchFilters, ActiveFilters, ToastView, UpdateBanner } from './components/Chrome';
 import { startUpdateChecks } from './lib/updates';
 import { Composer, EditorModal, startComposing } from './components/Composer';
 import { NoteGrid } from './components/NoteGrid';
+import { AddButton } from './components/AddButton';
+import { startCaretReveal } from './lib/caret';
 import { Dialogs } from './components/Dialogs';
 import { Icon } from './components/ui';
 import { db, getSnapshot, openDialog, settings, sync, ui, useSettings, useSnapshot, useUI, View } from './state/app';
@@ -40,6 +42,7 @@ function useRouting() {
   const view = useUI((u) => u.view);
   const labelId = useUI((u) => u.labelId);
   useEffect(() => startUpdateChecks(), []);
+  useEffect(() => startCaretReveal(), []);
 
   useEffect(() => {
     const h = location.hash;
@@ -329,22 +332,7 @@ export default function App() {
           {!content.sections.length && content.empty && content.banner !== 'filters' && <Empty {...content.empty} />}
         </main>
       </div>
-      {content.composer && (
-        <button
-          type="button"
-          className="fab"
-          aria-label="Add note"
-          title="Add note"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => {
-            document.getElementById('main')?.scrollTo({ top: 0, behavior: 'smooth' });
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            startComposing('note');
-          }}
-        >
-          <Icon path={mdiPlus} size={32} />
-        </button>
-      )}
+      {content.composer && <AddButton />}
       <EditorModal />
       <Dialogs />
       <UpdateBanner />
