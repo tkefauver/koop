@@ -44,3 +44,33 @@ export function download(filename: string, content: string, type = 'application/
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+
+/**
+ * Saves a file for the user. Browsers and the desktop app download it; the
+ * Android and iOS apps can't, so they write it to the app's cache and open the
+ * share sheet, where it can be saved to files or the gallery, or sent elsewhere.
+ */
+export async function saveFile(filename: string, blob: Blob) {
+  const { Capacitor, registerPlugin } = await import('@capacitor/core');
+  if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('Filesystem') && Capacitor.isPluginAvailable('Share')) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const fs = registerPlugin<any>('Filesystem');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const share = registerPlugin<any>('Share');
+    const data = (await blobToDataUrl(blob)).split(',')[1];
+    const { uri } = await fs.writeFile({ path: filename, data, directory: 'CACHE' });
+    try {
+      await share.share({ title: filename, files: [uri] });
+    } catch {
+      /* the user closed the share sheet */
+    }
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}

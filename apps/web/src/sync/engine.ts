@@ -22,7 +22,8 @@ import { DB, Entity, entityMaxT } from '../core/db';
 import { blobToBase64, isBlobRef } from '../core/blobs';
 import { KIND_PRIORITY, Link } from './link';
 
-export const PROTOCOL_VERSION = 1;
+// 2: messages between devices are end-to-end encrypted (see crypto.ts).
+export const PROTOCOL_VERSION = 2;
 const BATCH_BYTES = 400_000;
 const CAPS = ['blobs'];
 

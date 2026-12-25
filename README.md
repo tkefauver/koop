@@ -147,8 +147,9 @@ Brand assets live in `brand/` (SVG sources for the egg mark and the W1 wordmark)
 
 ## Security notes
 
-* Anyone on your LAN who knows your sync-space id can join it. Treat the pairing link like a password. Use **Devices & sync → Leave and start a new sync space** to rotate it.
-* Traffic is unencrypted on the relay path. WebRTC data channels are always DTLS-encrypted. End-to-end encryption with a key derived from the pairing secret is a natural next step; it needs WebCrypto, which browsers only expose on https/localhost.
+* **End-to-end encryption:** the sync space code is a shared secret that never leaves your devices. From it each device derives a room name (a SHA-256 hash, the only thing a relay sees) and a 256-bit AES-GCM key (HKDF-SHA-256). Every message between devices is encrypted with that key, over the relay and over WebRTC alike, so neither the relay nor anyone on the network can read notes or learn the code. Messages that fail to decrypt are dropped, and a link that keeps sending them is closed. Encryption uses the audited `@noble/ciphers` and `@noble/hashes` libraries, because browsers only offer WebCrypto on https/localhost pages.
+* Anyone who has your pairing link or code can join your sync space, so treat it like a password. **Devices & sync → ⋮ → Block** refuses a device on all your devices; **Leave and start a new sync space** rotates the code.
+* Sync protocol 2 (Koop 0.1.10+) is encrypted and isn't compatible with older versions: update every device.
 * Note HTML is sanitised with DOMPurify before it is stored or rendered.
 
 ## Development

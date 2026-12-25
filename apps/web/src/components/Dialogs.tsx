@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import {
   mdiClose, mdiCheck, mdiPlus, mdiLabel, mdiDeleteOutline, mdiPencilOutline, mdiContentCopy, mdiQrcodeScan, mdiMicrophone, mdiStop,
-  mdiLanConnect, mdiDesktopClassic, mdiCellphone, mdiWeb, mdiTab, mdiDotsVertical,
+  mdiLanConnect, mdiDesktopClassic, mdiCellphone, mdiWeb, mdiTab, mdiDotsVertical, mdiDownload,
 } from '@mdi/js';
 import { Icon, IconButton, MenuItem, Modal, Popover, Toggle, usePopover } from './ui';
 import { closeDialog, db, getSnapshot, settings, sync, toast, ui, useSettings, useSnapshot, useSyncStatus, useUI } from '../state/app';
 import * as M from '../core/model';
-import { download, blobToDataUrl } from '../lib/image';
+import { download, blobToDataUrl, saveFile } from '../lib/image';
 import { pickKeepImport } from '../lib/importKeep';
 import { fmtAgo } from '../lib/time';
 import { StorageUsage, storageUsage } from '../state/storage';
@@ -499,6 +499,23 @@ function LightboxImage({ att }: { att: M.Att }) {
   return src ? <img src={src} alt="" /> : <div className="att-pending" role="img" aria-label="Image syncing from another device" />;
 }
 
+const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg' };
+
+async function downloadImage(att: M.Att, title: string, idx: number) {
+  const hash = att.blob?.$blob;
+  const blob = hash ? await db.blobs.get(hash) : att.data ? await (await fetch(att.data)).blob() : null;
+  if (!blob) {
+    toast('This image is still syncing from another device');
+    return;
+  }
+  const base = (title.trim() || 'Koop image').replace(/[\\/:*?"<>|\n\r]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Koop image';
+  try {
+    await saveFile(`${base} ${idx + 1}.${EXT[blob.type] ?? 'jpg'}`, blob);
+  } catch {
+    toast("Couldn't save the image");
+  }
+}
+
 function Lightbox({ noteId, attId }: { noteId: string; attId: string }) {
   const s = useSnapshot();
   const atts = M.attsOf(s, noteId).filter((a) => a.type === 'image');
@@ -521,6 +538,7 @@ function Lightbox({ noteId, attId }: { noteId: string; attId: string }) {
       <div className="lightbox-bar">
         <IconButton icon={mdiClose} label="Close" onClick={closeDialog} />
         <span className="grow">{idx + 1} / {atts.length}</span>
+        <IconButton icon={mdiDownload} label="Download image" onClick={() => void downloadImage(att, s.noteById.get(noteId)?.title ?? '', idx)} />
         <IconButton icon={mdiDeleteOutline} label="Delete image" onClick={() => { M.deleteAttachment(db, att.id, noteId); if (atts.length <= 1) closeDialog(); else setIdx((i) => Math.max(0, i - 1)); }} />
       </div>
       <LightboxImage att={att} />

@@ -452,6 +452,8 @@ code { background: var(--hover); padding: 1px 4px; border-radius: 3px; word-brea
   min-height: 48px; border-radius: 4px; padding: 6px 4px 6px 16px; display: flex; align-items: center; gap: 8px; box-shadow: var(--shadow-2); max-width: calc(100vw - 48px);
   font-size: 14px; animation: slideup 0.2s ease-out;
 }
+.toast > span { flex: 1; min-width: 0; }
+.toast > .icon-btn:last-child { margin-left: auto; flex: none; }
 .toast .icon-btn { color: var(--bg); opacity: 0.8; }
 .toast .icon-btn:hover { background: rgba(255, 255, 255, 0.1); color: var(--bg); }
 .toast-action { color: #8adacd !important; }

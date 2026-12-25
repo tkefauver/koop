@@ -4,6 +4,7 @@ import { DB, randomId } from '../core/db';
 import { SyncEngine, PeerInfo, bestLink, blockId } from './engine';
 import { RelayClient, RelayStatus } from './relay';
 import { TabTransport } from './tabs';
+import { deriveSpaceKeys, SecureLink, SpaceKeys } from './crypto';
 import { native, platformName } from '../lib/platform';
 
 export interface SyncConfig {
@@ -78,6 +79,8 @@ export class SyncManager {
   private listeners = new Set<() => void>();
   private cached: SyncStatus | null = null;
   private started = false;
+  /** Room name and encryption key derived from the current sync space. */
+  private keys: SpaceKeys | null = null;
 
   constructor(private readonly db: DB) {
     this.config = this.loadConfig();
@@ -193,9 +196,20 @@ export class SyncManager {
 
   private startTransports() {
     if (!this.config.enabled) return;
+    // Other tabs of this browser share its storage, so they talk in plain text.
     this.tabs = new TabTransport(this.config.space, (l) => this.engine.attach(l));
     this.tabs.start();
-    this.reconcileRelays();
+    const space = this.config.space;
+    if (this.keys?.space === space) {
+      this.reconcileRelays();
+      return;
+    }
+    this.keys = null;
+    void deriveSpaceKeys(space).then((k) => {
+      if (this.config.space !== space) return; // the space changed meanwhile
+      this.keys = k;
+      this.reconcileRelays();
+    });
   }
 
   private stopTransports() {
@@ -239,6 +253,13 @@ export class SyncManager {
         this.relays.delete(url);
       }
     }
+    const keys = this.keys;
+    // Relays are only used once the space's key is ready: everything sent
+    // through them is encrypted, and they only learn the hashed room name.
+    if (!keys || keys.space !== this.config.space) {
+      this.changed();
+      return;
+    }
     for (const [url, source] of want) {
       const existing = this.relays.get(url);
       if (existing) {
@@ -247,11 +268,11 @@ export class SyncManager {
       }
       const client = new RelayClient({
         url,
-        space: this.config.space,
+        space: keys.room,
         node: this.db.node,
         name: this.config.name,
         webrtc: this.config.webrtc,
-        onLink: (l) => this.engine.attach(l),
+        onLink: (l) => this.engine.attach(new SecureLink(l, keys)),
         onStatus: () => this.changed(),
       });
       this.relays.set(url, { client, source });

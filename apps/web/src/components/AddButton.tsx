@@ -6,11 +6,7 @@ import { addImages } from './NoteToolbar';
 import { db, openDialog, ui } from '../state/app';
 import * as M from '../core/model';
 
-const phone = () => window.matchMedia('(max-width: 767px)').matches;
-
-// Floating "+" button. On phones it opens a menu of note types, like Keep's
-// app; on larger screens, where the full composer bar is visible, it starts a
-// text note straight away.
+// Floating "+" button: opens a menu of note types (text, list, drawing, image, audio).
 export function AddButton() {
   const [menu, setMenu] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -58,11 +54,11 @@ export function AddButton() {
         type="button"
         className={`fab ${menu ? 'open' : ''}`}
         aria-label={menu ? 'Close menu' : 'Add note'}
-        aria-haspopup={phone() ? 'menu' : undefined}
-        aria-expanded={phone() ? menu : undefined}
+        aria-haspopup="menu"
+        aria-expanded={menu}
         title="Add note"
         onPointerDown={(e) => e.stopPropagation()}
-        onClick={() => (menu ? setMenu(false) : phone() ? setMenu(true) : text('note', false))}
+        onClick={() => setMenu(!menu)}
       >
         <Icon path={menu ? mdiClose : mdiPlus} size={32} />
       </button>
