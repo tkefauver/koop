@@ -52,9 +52,10 @@ export const bgById = (id: string) => BACKGROUNDS.find((b) => b.id === id) ?? BA
 export function noteStyle(color: string, bg: string, dark: boolean): React.CSSProperties {
   const c = colorById(color);
   const b = bgById(bg);
-  const style: React.CSSProperties = {};
+  const style: React.CSSProperties & { '--note-bg'?: string } = {};
   if (c.id !== 'default') {
     style.backgroundColor = dark ? c.dark : c.light;
+    style['--note-bg'] = style.backgroundColor;
     style.borderColor = 'transparent';
   }
   if (b.id !== 'none') {

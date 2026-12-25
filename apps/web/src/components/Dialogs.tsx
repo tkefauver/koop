@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import {
   mdiClose, mdiCheck, mdiPlus, mdiLabel, mdiDeleteOutline, mdiPencilOutline, mdiContentCopy, mdiQrcodeScan, mdiMicrophone, mdiStop,
-  mdiLanConnect, mdiDesktopClassic, mdiCellphone, mdiWeb, mdiTab,
+  mdiLanConnect, mdiDesktopClassic, mdiCellphone, mdiWeb, mdiTab, mdiDotsVertical,
 } from '@mdi/js';
-import { Icon, IconButton, Modal, Toggle } from './ui';
+import { Icon, IconButton, MenuItem, Modal, Popover, Toggle, usePopover } from './ui';
 import { closeDialog, db, getSnapshot, settings, sync, toast, ui, useSettings, useSnapshot, useSyncStatus, useUI } from '../state/app';
 import * as M from '../core/model';
 import { download, blobToDataUrl } from '../lib/image';
@@ -267,8 +267,29 @@ function SettingsDialog() {
 const platformIcon = (p: string) => (p === 'electron' ? mdiDesktopClassic : p === 'ios' || p === 'android' ? mdiCellphone : mdiWeb);
 const VIA: Record<string, string> = { rtc: 'Direct (WebRTC)', relay: 'Via relay', tab: 'Same device', mem: 'Memory' };
 
+function DeviceMenu({ node, name, platform }: { node: string; name: string; platform: string }) {
+  const pop = usePopover();
+  const confirm = (text: string, label: string, run: () => void) =>
+    ui.set({ dialog: { kind: 'confirm', text, confirm: label, run: () => { run(); ui.set({ dialog: { kind: 'sync' } }); } } });
+  return (
+    <>
+      <IconButton ref={pop.ref} small icon={mdiDotsVertical} label={`Options for ${name}`} onClick={pop.toggle} />
+      <Popover anchor={pop.ref.current} open={pop.open} onClose={pop.close} placement="bottom-end">
+        <MenuItem onClick={() => { pop.close(); confirm(`Unpair ${name}? It leaves this sync space and stops syncing with your devices. Its notes stay on it, and you can pair it again later.`, 'Unpair', () => { sync.unpair(node); toast(`${name} unpaired`); }); }}>
+          Unpair
+        </MenuItem>
+        <MenuItem onClick={() => { pop.close(); confirm(`Block ${name}? It's unpaired and none of your devices will sync with it again, even if it scans a pairing code, until you unblock it.`, 'Block', () => { sync.block(node, name, platform); toast(`${name} blocked`); }); }}>
+          Block
+        </MenuItem>
+      </Popover>
+    </>
+  );
+}
+
 function SyncDialog() {
   const status = useSyncStatus();
+  useSnapshot(); // re-render when the block list changes
+  const blocked = sync.blockedDevices();
   const cfg = sync.config;
   const [name, setName] = useState(cfg.name);
   const [relay, setRelay] = useState('');
@@ -334,9 +355,29 @@ function SyncDialog() {
               <div>{p.name}</div>
               <div className="muted small">{VIA[p.via] ?? p.via} • synced {fmtAgo(p.lastSync)}</div>
             </div>
+            {p.via !== 'tab' && <DeviceMenu node={p.node} name={p.name} platform={p.platform} />}
           </div>
         ))}
       </section>
+
+      {blocked.length > 0 && (
+        <section>
+          <h3>Blocked devices</h3>
+          <p className="muted small">These devices can't sync with any of your devices, even with a pairing link. Unblock one to allow it to pair again.</p>
+          {blocked.map((b) => (
+            <div className="device-row" key={b.node}>
+              <Icon path={platformIcon(b.platform)} />
+              <div className="grow">
+                <div>{b.name}</div>
+                <div className="muted small">Blocked {fmtAgo(b.at)}</div>
+              </div>
+              <button type="button" className="text-btn" onClick={() => { sync.unblock(b.node); toast(`${b.name} unblocked. Pair it again to resume syncing.`); }}>
+                Unblock
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
 
       <section className="pair-section">
         <h3>Add a device</h3>

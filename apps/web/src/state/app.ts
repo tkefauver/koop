@@ -172,3 +172,6 @@ db.subscribe((_ids, origin) => {
   if (origin.local || dedupeTimer) return;
   dedupeTimer = setTimeout(dedupe, 3000);
 });
+
+sync.onRemoved = (byName, reason) =>
+  toast(`${byName || 'Another device'} ${reason === 'block' ? 'blocked' : 'unpaired'} this device, so it left that sync space. Notes on this device are kept.`);

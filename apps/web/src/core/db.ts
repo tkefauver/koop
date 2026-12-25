@@ -14,7 +14,7 @@
 import { Clock } from './hlc';
 import { BlobRef, BlobStore, MemoryBlobStore, dataUrlToBlob, hashDataUrl, isBlobRef, isLargeDataUrl, refToDataUrl } from './blobs';
 
-export type Kind = 'note' | 'item' | 'label' | 'att';
+export type Kind = 'note' | 'item' | 'label' | 'att' | 'block';
 
 export interface Field {
   v: unknown;

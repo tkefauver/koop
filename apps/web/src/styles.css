@@ -47,6 +47,9 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; -webkit-font-smoothing: antialiased; }
+html { touch-action: manipulation; overflow-x: clip; }
+/* The app is always exactly as wide as the screen; anything wider is clipped, never scrolls sideways. */
+.app { width: 100%; max-width: 100vw; overflow-x: clip; }
 body { overscroll-behavior-y: none; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
 input, textarea, select { font: inherit; color: inherit; }
@@ -469,9 +472,8 @@ code { background: var(--hover); padding: 1px 4px; border-radius: 3px; word-brea
   /* Open note on a phone: a back/pin bar on top, the title below it, and more room at the edges. */
   .mode-editor .editor-topbar {
     display: flex; align-items: center; justify-content: space-between; padding: 8px 20px 4px; margin: 0 -12px;
-    position: sticky; top: 0; z-index: 3; background-color: inherit; /* stays at the top while the note scrolls */
+    position: sticky; top: 0; z-index: 3; background-color: var(--note-bg, var(--bg)); /* stays at the top while the note scrolls */
   }
-  .mode-editor .form-scroll { background-color: inherit; }
   .mode-editor .editor-topbar.scrolled { box-shadow: 0 1px 0 var(--border); }
   .mode-editor .form-title-row .pin-btn { display: none; }
   .mode-editor .close-btn { display: none; } /* the back arrow closes the note */

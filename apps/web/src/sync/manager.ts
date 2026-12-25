@@ -1,7 +1,7 @@
 // Wires the sync engine to every available transport and platform service.
 
 import { DB, randomId } from '../core/db';
-import { SyncEngine, PeerInfo, bestLink } from './engine';
+import { SyncEngine, PeerInfo, bestLink, blockId } from './engine';
 import { RelayClient, RelayStatus } from './relay';
 import { TabTransport } from './tabs';
 import { native, platformName } from '../lib/platform';
@@ -83,6 +83,40 @@ export class SyncManager {
     this.config = this.loadConfig();
     this.engine = new SyncEngine(db, { space: this.config.space, name: this.config.name, platform: platformName() });
     this.engine.onChange(() => this.changed());
+    // Another device in the space unpaired or blocked this one: leave the space
+    // (notes on this device are kept) and start a new one of our own.
+    this.engine.onLeaveRequest = (from, reason) => {
+      this.newSpace();
+      this.onRemoved?.(from.name, reason);
+    };
+  }
+
+  /** Set by the app to tell the user this device was removed from a sync space. */
+  onRemoved: ((byName: string, reason: string) => void) | null = null;
+
+  /** Remove a device from this sync space. It keeps its notes and can be paired again. */
+  unpair(node: string) {
+    this.engine.removePeer(node, 'unpair');
+  }
+
+  /** Remove a device and refuse it from now on, on all of your devices, until unblocked. */
+  block(node: string, name: string, platform: string) {
+    // Ask it to leave first: saving the block disconnects it right away.
+    this.engine.removePeer(node, 'block');
+    setTimeout(() => this.db.set(blockId(node), 'block', { name, platform, at: Date.now(), deleted: false }), 350);
+  }
+
+  unblock(node: string) {
+    this.db.set(blockId(node), 'block', { deleted: true });
+  }
+
+  blockedDevices(): { node: string; name: string; platform: string; at: number }[] {
+    const out = [];
+    for (const e of this.db.ents.values()) {
+      if (e.k !== 'block' || e.f.deleted?.v === true) continue;
+      out.push({ node: e.id.slice(4), name: String(e.f.name?.v ?? 'Unknown device'), platform: String(e.f.platform?.v ?? ''), at: Number(e.f.at?.v ?? 0) });
+    }
+    return out.sort((a, b) => b.at - a.at);
   }
 
   private loadConfig(): SyncConfig {
@@ -165,6 +199,7 @@ export class SyncManager {
   }
 
   private stopTransports() {
+    this.engine.disconnectAll();
     this.tabs?.stop();
     this.tabs = null;
     for (const r of this.relays.values()) r.client.stop();

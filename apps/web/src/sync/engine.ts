@@ -52,6 +52,9 @@ export interface EngineOptions {
   platform: string;
 }
 
+/** Id of the entity that marks a device as blocked; it syncs to your own devices. */
+export const blockId = (node: string) => `blk-${node}`;
+
 export class SyncEngine {
   private linkNode = new Map<Link, string>();
   readonly peers = new Map<string, PeerInfo>();
@@ -64,9 +67,35 @@ export class SyncEngine {
   /** Blob hashes requested from peers and not yet received. */
   private requested = new Set<string>();
   lastActivity = 0;
+  /** Called when a peer asks this device to leave the sync space (unpair or block). */
+  onLeaveRequest: ((from: { node: string; name: string }, reason: string) => void) | null = null;
+
+  isBlocked(node: string) {
+    const e = this.db.get(blockId(node));
+    return !!e && e.f.deleted?.v !== true;
+  }
+
+  /** Ask a peer to leave this sync space, then disconnect it. */
+  removePeer(node: string, reason: 'unpair' | 'block') {
+    const p = this.peers.get(node);
+    if (!p) return;
+    for (const l of p.links) l.send({ t: 'leave', reason });
+    // Give the message a moment to go out before closing.
+    setTimeout(() => this.dropPeer(node), 300);
+  }
+
+  private dropPeer(node: string) {
+    const p = this.peers.get(node);
+    if (!p) return;
+    for (const l of [...p.links]) l.close();
+    this.peers.delete(node);
+    this.emit();
+  }
 
   constructor(private readonly db: DB, public opts: EngineOptions) {
     this.unsub = db.subscribe((ids, origin) => {
+      // A device was blocked here or on another of your devices: disconnect it.
+      for (const id of ids) if (id.startsWith('blk-') && this.isBlocked(id.slice(4))) this.dropPeer(id.slice(4));
       const from = origin.local ? undefined : origin.from;
       for (const id of ids) {
         this.outbox.add(id);
@@ -119,6 +148,15 @@ export class SyncEngine {
     this.emit();
   }
 
+  /** Forget every connection, for example when leaving a sync space. */
+  disconnectAll() {
+    const links = [...this.linkNode.keys()];
+    this.linkNode.clear();
+    this.peers.clear();
+    for (const l of links) l.close();
+    this.emit();
+  }
+
   /** Re-run anti-entropy with every connected peer. */
   resync() {
     for (const p of this.peers.values()) this.sendDigest(bestLink(p.links));
@@ -155,6 +193,13 @@ export class SyncEngine {
         this.emit();
         return;
       }
+      case 'leave': {
+        const node = this.linkNode.get(link);
+        const p = node ? this.peers.get(node) : undefined;
+        if (!node || !p) return;
+        this.onLeaveRequest?.({ node, name: p.name }, String(m.reason ?? 'unpair'));
+        return;
+      }
       case 'bget':
         if (!this.linkNode.has(link)) return;
         return void this.sendBlobs(link, Array.isArray(m.h) ? (m.h as string[]) : []);
@@ -171,6 +216,12 @@ export class SyncEngine {
     }
     if (link.remote && link.remote !== h.node) {
       link.close();
+      return;
+    }
+    if (this.isBlocked(h.node)) {
+      // Tell it to leave so it doesn't keep trying, then disconnect.
+      link.send({ t: 'leave', reason: 'block' });
+      setTimeout(() => link.close(), 300);
       return;
     }
     this.linkNode.set(link, h.node);
