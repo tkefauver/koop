@@ -134,6 +134,10 @@ export function ReminderPicker({ current, onSet, onClose }: { current: M.Reminde
   const [date, setDate] = useState(toDateInput(initial));
   const [time, setTime] = useState(toTimeInput(initial));
   const [repeat, setRepeat] = useState<M.Repeat>(current?.repeat ?? 'none');
+  const [every, setEvery] = useState(String(current?.every ?? 1));
+  const [days, setDays] = useState<number[]>(current?.days ?? []);
+  const [until, setUntil] = useState(current?.until ? toDateInput(new Date(current.until)) : '');
+  const [customRepeat, setCustomRepeat] = useState(!!current && ((current.every ?? 1) > 1 || !!current.days?.length || !!current.until));
   const st = settings.get();
   const timeOptions = [
     { label: 'Morning', v: st.morning },
@@ -166,11 +170,23 @@ export function ReminderPicker({ current, onSet, onClose }: { current: M.Reminde
   const [y, m, d] = date.split('-').map(Number);
   const chosen = date && time ? atTime(new Date(y, (m || 1) - 1, d || 1), time) : null;
   const inPast = !!chosen && chosen.getTime() <= Date.now() && repeat === 'none';
+  const draft: M.Reminder | null = chosen ? { at: chosen.getTime(), repeat } : null;
+  if (draft && repeat !== 'none' && customRepeat) {
+    const n = Math.max(1, Math.min(999, parseInt(every, 10) || 1));
+    if (n > 1) draft.every = n;
+    if (repeat === 'weekly' && days.length) draft.days = [...days].sort();
+    if (until) {
+      const [uy, um, ud] = until.split('-').map(Number);
+      draft.until = new Date(uy, um - 1, ud, 23, 59, 59).getTime();
+    }
+  }
+  const endsBeforeStart = !!draft?.until && draft.until < draft.at;
   const save = () => {
-    if (!chosen || inPast) return;
-    onSet({ at: chosen.getTime(), repeat });
+    if (!draft || inPast || endsBeforeStart) return;
+    onSet(draft);
     onClose();
   };
+  const toggleDay = (d: number) => setDays((x) => (x.includes(d) ? x.filter((y) => y !== d) : [...x, d]));
   return (
     <div className="reminder-picker custom">
       <div className="picker-title with-back">
@@ -197,17 +213,55 @@ export function ReminderPicker({ current, onSet, onClose }: { current: M.Reminde
       </label>
       <label className="field">
         <span>Repeat</span>
-        <select value={repeat} onChange={(e) => setRepeat(e.target.value as M.Repeat)}>
+        <select
+          value={customRepeat && repeat !== 'none' ? 'custom' : repeat}
+          onChange={(e) => {
+            if (e.target.value === 'custom') {
+              setCustomRepeat(true);
+              if (repeat === 'none') setRepeat('weekly');
+            } else {
+              setCustomRepeat(false);
+              setRepeat(e.target.value as M.Repeat);
+            }
+          }}
+        >
           {REPEATS.map((r) => (
             <option key={r.id} value={r.id}>{r.label}</option>
           ))}
+          <option value="custom">Custom…</option>
         </select>
       </label>
+      {customRepeat && repeat !== 'none' && (
+        <div className="repeat-custom">
+          <div className="repeat-every">
+            <span>Every</span>
+            <input type="number" min={1} max={999} inputMode="numeric" value={every} onChange={(e) => setEvery(e.target.value)} aria-label="Repeat interval" />
+            <select value={repeat} onChange={(e) => setRepeat(e.target.value as M.Repeat)} aria-label="Repeat unit">
+              {(['daily', 'weekly', 'monthly', 'yearly'] as const).map((u) => (
+                <option key={u} value={u}>{{ daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' }[u]}{(parseInt(every, 10) || 1) > 1 ? 's' : ''}</option>
+              ))}
+            </select>
+          </div>
+          {repeat === 'weekly' && (
+            <div className="repeat-days" role="group" aria-label="Repeat on">
+              {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((l, i) => (
+                <button key={i} type="button" className={days.includes(i) ? 'on' : ''} aria-pressed={days.includes(i)} aria-label={['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][i]} onClick={() => toggleDay(i)}>{l}</button>
+              ))}
+            </div>
+          )}
+          <label className="repeat-until">
+            <span>Ends</span>
+            <input type="date" value={until} onChange={(e) => setUntil(e.target.value)} aria-label="End date" />
+            {until && <button type="button" className="text-btn small-btn" onClick={() => setUntil('')}>Never</button>}
+            {!until && <span className="muted">Never</span>}
+          </label>
+        </div>
+      )}
       <div className={`picker-summary ${inPast ? 'error' : ''}`} role="status">
-        {!chosen ? 'Pick a date and time' : inPast ? `${fmtWhen(chosen)} has already passed` : `Reminds you ${fmtWhen(chosen)}`}
+        {!chosen ? 'Pick a date and time' : inPast ? `${fmtWhen(chosen)} has already passed` : endsBeforeStart ? 'The end date is before the first reminder' : `Reminds you ${fmtWhen(chosen)}${draft && draft.repeat !== 'none' ? `, then ${M.describeRepeat(draft).replace(/^./, (c) => c.toLowerCase())}` : ''}`}
       </div>
       <div className="picker-actions">
-        <button type="button" className="text-btn primary" onClick={save} disabled={!chosen || inPast}>Save</button>
+        <button type="button" className="text-btn primary" onClick={save} disabled={!chosen || inPast || endsBeforeStart}>Save</button>
       </div>
     </div>
   );

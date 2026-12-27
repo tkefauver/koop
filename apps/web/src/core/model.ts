@@ -6,7 +6,16 @@ import { BlobRef, isBlobRef } from './blobs';
 export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
 export interface Reminder {
   at: number;
+  /** Repeat unit; with `every` it means "every N days/weeks/months/years". */
   repeat: Repeat;
+  /** Interval for repeat (default 1): every 2 weeks, every 3 months, … */
+  every?: number;
+  /** Weekly repeats only: the weekdays it fires on (0 = Sunday … 6 = Saturday). */
+  days?: number[];
+  /** No occurrences after this time (end of the chosen day). */
+  until?: number;
+  /** First occurrence; kept when `at` moves forward so monthly dates and week parity don't drift. */
+  start?: number;
   place?: string;
 }
 
@@ -67,6 +76,12 @@ const str = (e: Entity, k: string, d = '') => (typeof e.f[k]?.v === 'string' ? (
 const num = (e: Entity, k: string, d = 0) => (typeof e.f[k]?.v === 'number' ? (e.f[k].v as number) : d);
 const bool = (e: Entity, k: string) => e.f[k]?.v === true;
 const isDeleted = (e: Entity) => e.f.deleted?.v === true;
+
+/** True if a note (or other record) with this id exists and wasn't deleted for good. */
+export function existsLive(db: DB, id: string): boolean {
+  const e = db.get(id);
+  return !!e && !isDeleted(e);
+}
 
 function toNote(e: Entity): Note {
   const labels: string[] = [];
@@ -222,6 +237,7 @@ export function createNote(db: DB, n: NewNote): string {
       pinned: !!n.pinned,
       archived: !!n.archived,
       trashed: false,
+      deleted: false, // a re-import brings back a note deleted with the same id
       created: now,
       edited: now,
       order: now,
@@ -232,7 +248,7 @@ export function createNote(db: DB, n: NewNote): string {
     (n.items ?? []).forEach((it, i) => {
       // A note with a fixed id (an import) gets fixed item ids too, so importing the
       // same note on two devices produces the same items instead of two copies.
-      db.set(n.id ? `${id}.i${i + 1}` : randomId(), 'item', { note: id, text: it.text, checked: !!it.checked, order: i + 1, indent: it.indent ?? 0 });
+      db.set(n.id ? `${id}.i${i + 1}` : randomId(), 'item', { note: id, text: it.text, checked: !!it.checked, order: i + 1, indent: it.indent ?? 0, deleted: false });
     });
   });
   return id;
@@ -472,7 +488,7 @@ export function deleteLabel(db: DB, s: Snapshot, id: string) {
 export function addAttachment(db: DB, noteId: string, type: AttType, data: string | BlobRef, w = 0, h = 0, fixedId?: string): string {
   const id = fixedId ?? randomId();
   db.batch(() => {
-    db.set(id, 'att', { note: noteId, type, data, w, h, created: Date.now() });
+    db.set(id, 'att', { note: noteId, type, data, w, h, created: Date.now(), deleted: false });
     touchNote(db, noteId);
   });
   return id;
@@ -508,15 +524,58 @@ export function moveNote(db: DB, id: string, above: Note | undefined, below: Not
 
 export function nextOccurrence(r: Reminder, after = Date.now()): number | null {
   if (r.repeat === 'none') return null;
-  const d = new Date(r.at);
-  while (d.getTime() <= after) {
-    if (r.repeat === 'daily') d.setDate(d.getDate() + 1);
-    else if (r.repeat === 'weekly') d.setDate(d.getDate() + 7);
-    else if (r.repeat === 'monthly') d.setMonth(d.getMonth() + 1);
-    else if (r.repeat === 'yearly') d.setFullYear(d.getFullYear() + 1);
-    else return null;
+  const every = Math.max(1, Math.floor(r.every ?? 1));
+  const start = new Date(r.start ?? r.at);
+  const ok = (t: number) => (r.until && t > r.until ? null : t);
+  if (r.repeat === 'weekly' && r.days?.length) {
+    // Step day by day through weeks that are a multiple of `every` from the start week.
+    const days = new Set(r.days);
+    const weekStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay()).getTime();
+    const w0 = weekStart(start);
+    const d = new Date(start);
+    for (let i = 0; i < 366 * every * 7; i++) {
+      d.setDate(d.getDate() + 1);
+      if (d.getTime() <= after) continue;
+      const weeks = Math.round((weekStart(d) - w0) / (7 * 86400000));
+      if (weeks % every === 0 && days.has(d.getDay())) return ok(d.getTime());
+      if (r.until && d.getTime() > r.until) return null;
+    }
+    return null;
   }
-  return d.getTime();
+  // Count whole steps from the start, so months keep their day (Jan 31 → Feb 28 → Mar 31).
+  const at = (k: number) => {
+    const d = new Date(start);
+    if (r.repeat === 'daily') d.setDate(start.getDate() + k * every);
+    else if (r.repeat === 'weekly') d.setDate(start.getDate() + k * every * 7);
+    else {
+      const months = r.repeat === 'monthly' ? k * every : k * every * 12;
+      d.setDate(1);
+      d.setMonth(start.getMonth() + months);
+      const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      d.setDate(Math.min(start.getDate(), last));
+    }
+    return d.getTime();
+  };
+  if (!['daily', 'weekly', 'monthly', 'yearly'].includes(r.repeat)) return null;
+  let k = 1;
+  // Jump close to `after` first, so old reminders don't loop for years.
+  const stepMs = { daily: 86400000, weekly: 7 * 86400000, monthly: 28 * 86400000, yearly: 365 * 86400000 }[r.repeat as 'daily'] * every;
+  if (after > start.getTime()) k = Math.max(1, Math.floor((after - start.getTime()) / stepMs) - 2);
+  while (at(k) <= after) k++;
+  return ok(at(k));
+}
+
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** "Daily", "Every 2 weeks on Mon, Thu", "Monthly until Mar 1, 2027", or '' for no repeat. */
+export function describeRepeat(r: Reminder | null | undefined): string {
+  if (!r || r.repeat === 'none') return '';
+  const every = Math.max(1, Math.floor(r.every ?? 1));
+  const unit = { daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' }[r.repeat];
+  let text = every === 1 ? { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' }[r.repeat] : `Every ${every} ${unit}s`;
+  if (r.repeat === 'weekly' && r.days?.length) text += ` on ${[...r.days].sort().map((d) => DAY_NAMES[d]).join(', ')}`;
+  if (r.until) text += ` until ${new Date(r.until).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+  return text;
 }
 
 /** Returns reminders that are due and marks them as fired (advancing repeating ones). */
@@ -526,7 +585,7 @@ export function collectDueReminders(db: DB, s: Snapshot, now = Date.now()): Note
     db.batch(() => {
       for (const n of due) {
         const next = nextOccurrence(n.reminder!, now);
-        if (next) db.set(n.id, 'note', { rem: { ...n.reminder!, at: next }, remFired: n.reminder!.at });
+        if (next) db.set(n.id, 'note', { rem: { ...n.reminder!, start: n.reminder!.start ?? n.reminder!.at, at: next }, remFired: n.reminder!.at });
         else db.set(n.id, 'note', { remFired: n.reminder!.at });
       }
     });

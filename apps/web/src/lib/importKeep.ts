@@ -139,7 +139,7 @@ export async function importKeep(db: DB, snap: () => M.Snapshot, input: File[], 
     if (!n || typeof n !== 'object' || (n.textContent === undefined && !n.listContent && n.title === undefined)) continue;
 
     const id = keepId(f.name, n);
-    if (db.get(id)) {
+    if (M.existsLive(db, id)) {
       result.skipped++;
       continue;
     }

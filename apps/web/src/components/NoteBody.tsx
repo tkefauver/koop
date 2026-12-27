@@ -465,7 +465,7 @@ export function Chips({ note, editable }: { note: M.Note; editable?: boolean }) 
     <div className="chips" onClick={(e) => e.stopPropagation()}>
       {note.reminder && (
         <span className={`chip ${past ? 'past' : ''}`}>
-          <button ref={rem.ref} type="button" className="chip-main" onClick={() => !note.trashed && rem.toggle()} title={note.reminder.repeat !== 'none' ? `Repeats ${note.reminder.repeat}` : undefined}>
+          <button ref={rem.ref} type="button" className="chip-main" onClick={() => !note.trashed && rem.toggle()} title={note.reminder.repeat !== 'none' ? `Repeats: ${M.describeRepeat(note.reminder)}` : undefined}>
             <Icon path={note.reminder.repeat !== 'none' ? mdiRepeat : mdiAlarm} size={16} />
             {fmtReminder(note.reminder)}
           </button>
