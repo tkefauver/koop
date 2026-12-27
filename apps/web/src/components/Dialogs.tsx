@@ -9,8 +9,9 @@ import { closeDialog, db, getSnapshot, settings, sync, toast, ui, useSettings, u
 import * as M from '../core/model';
 import { download, blobToDataUrl, saveFile } from '../lib/image';
 import { pickKeepImport } from '../lib/importKeep';
+import { pickTasksImport } from '../lib/importTasks';
 import { fmtAgo } from '../lib/time';
-import { StorageUsage, storageUsage } from '../state/storage';
+import { StorageUsage, storageUsage, resetKoop } from '../state/storage';
 import { useMediaSrc } from '../lib/media';
 
 const fmtBytes = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 2 : 0)} MB`);
@@ -245,6 +246,14 @@ function SettingsDialog() {
           <button type="button" className="text-btn" onClick={async () => download(`koop-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await M.exportData(db)))}>Export backup</button>
           <button type="button" className="text-btn" onClick={() => fileRef.current?.click()}>Import backup</button>
           <button type="button" className="text-btn" onClick={() => pickKeepImport(db, getSnapshot, toast)}>Import from Google Keep (Takeout zip)</button>
+          <button type="button" className="text-btn" onClick={() => pickTasksImport(db, getSnapshot, settings.get().morning, toast)}>Import reminders from Google Tasks (Takeout zip)</button>
+        </div>
+        <h3 className="reset-heading">Reset</h3>
+        <div className="muted small">Resets affect only this device. Your other devices keep their notes.</div>
+        <div className="button-row">
+          {RESETS.map(([what, label, text]) => (
+            <button key={what} type="button" className="text-btn danger" onClick={() => ui.set({ dialog: { kind: 'confirm', text, confirm: label, run: () => resetKoop(what) } })}>{label}</button>
+          ))}
         </div>
         <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={async (e) => {
           const f = e.target.files?.[0];
@@ -515,6 +524,13 @@ async function downloadImage(att: M.Att, title: string, idx: number) {
     toast("Couldn't save the image");
   }
 }
+
+const KEEP_BACKUP = ' Export a backup first if you might want them back.';
+const RESETS: ['settings' | 'data' | 'all', string, string][] = [
+  ['settings', 'Reset settings', 'Reset all settings on this device to their defaults? Your notes and sync pairing are kept.'],
+  ['data', 'Erase data', 'Erase all notes, labels, images and recordings on this device and unpair it from your other devices? Notes that only exist here are lost for good. Your other devices keep their notes.' + KEEP_BACKUP],
+  ['all', 'Reset everything', 'Reset Koop on this device to a fresh install? This erases all notes and media, unpairs the device and resets every setting. Your other devices keep their notes.' + KEEP_BACKUP],
+];
 
 function Lightbox({ noteId, attId }: { noteId: string; attId: string }) {
   const s = useSnapshot();

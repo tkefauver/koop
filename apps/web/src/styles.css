@@ -508,7 +508,16 @@ code { background: var(--hover); padding: 1px 4px; border-radius: 3px; word-brea
   .select-check { display: none; }
   .selecting .select-check { display: flex; }
   .toast { left: 8px; right: 8px; max-width: none; }
-  .modal { width: 100%; }
+  .modal { width: 100%; padding: 24px 20px 28px; max-height: 100%; }
+  /* Phones: more room around and inside dialogs (Settings, Devices & sync, …). */
+  .modal-backdrop { padding: calc(24px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom)); }
+  .modal h2 { margin: 4px 0 16px; }
+  .modal h3 { margin: 22px 0 8px; }
+  .modal section:first-of-type { margin-top: 0; padding-top: 0; }
+  .modal section:first-of-type h3 { margin-top: 8px; }
+  .modal section { padding-top: 8px; margin-top: 14px; }
+  .modal .toggle-row { min-height: 48px; padding: 10px 0; }
+  .modal .button-row { margin-top: 12px; row-gap: 8px; }
   .pair-grid { flex-direction: column; align-items: center; }
   .card-body { padding: 10px 12px 4px; }
 }
@@ -591,3 +600,7 @@ html:has(.update-banner) .fab-menu { bottom: calc(172px + env(safe-area-inset-bo
 .fab-item-icon { display: grid; place-items: center; color: var(--fg-2); }
 .fab.open { background: #ffb81f; }
 @keyframes fadein { from { opacity: 0; } }
+.text-btn.danger { color: #d93025; }
+[data-theme='dark'] .text-btn.danger { color: #f28b82; }
+.settings-dialog .reset-heading, .reset-heading { margin-top: 20px; }
+.modal code { overflow-wrap: anywhere; }

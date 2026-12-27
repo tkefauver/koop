@@ -8,8 +8,36 @@ import { IdbBlobStore, IdbEntityStore, openIdb } from '../core/idb';
 export type StorageKind = 'indexeddb' | 'localstorage';
 export let storageKind: StorageKind = 'indexeddb';
 
+const WIPE_KEY = 'koop:wipe';
+
+/**
+ * Reset Koop on this device: 'settings' clears preferences; 'data' erases notes,
+ * labels and media, this device's identity and its sync pairing (otherwise the
+ * paired devices would send everything straight back); 'all' does both and
+ * clears every other Koop key. The database is deleted on the next start,
+ * before it is opened, so the app reloads.
+ */
+export function resetKoop(what: 'settings' | 'data' | 'all') {
+  const keys = Object.keys(localStorage).filter((k) => k.startsWith('koop:'));
+  const drop = what === 'all' ? keys : what === 'settings' ? ['koop:settings'] : keys.filter((k) => k === 'koop:sync' || k === 'koop:node' || k.startsWith(PREFIX));
+  for (const k of drop) localStorage.removeItem(k);
+  if (what !== 'settings') localStorage.setItem(WIPE_KEY, '1');
+  location.reload();
+}
+
+function deleteIdb(name: string): Promise<void> {
+  return new Promise((resolve) => {
+    const r = indexedDB.deleteDatabase(name);
+    r.onsuccess = r.onerror = r.onblocked = () => resolve();
+  });
+}
+
 export async function openStorage(): Promise<DB> {
   const local = new LocalStorageKV();
+  if (localStorage.getItem(WIPE_KEY)) {
+    if (typeof indexedDB !== 'undefined') await deleteIdb('koop');
+    localStorage.removeItem(WIPE_KEY);
+  }
   let db: DB;
   try {
     const idb = await openIdb();

@@ -12,6 +12,7 @@ import { db, getSnapshot, toast, openDialog, settings, sync, ui, useSettings, us
 import * as A from '../lib/actions';
 import { dismissUpdate, useUpdate } from '../lib/updates';
 import { pickKeepImport } from '../lib/importKeep';
+import { pickTasksImport } from '../lib/importTasks';
 import { COLORS } from '../lib/colors';
 import { useDark } from '../lib/theme';
 import * as M from '../core/model';
@@ -123,6 +124,7 @@ export function Header() {
           <MenuItem onClick={() => { gear.close(); openDialog({ kind: 'sync' }); }}>Devices &amp; sync</MenuItem>
           <MenuItem onClick={() => { gear.close(); settings.set({ theme: isDarkNow() ? 'light' : 'dark' }); }}>{isDarkNow() ? 'Disable dark theme' : 'Enable dark theme'}</MenuItem>
           <MenuItem onClick={() => { gear.close(); pickKeepImport(db, getSnapshot, toast); }}>Import from Google Keep</MenuItem>
+          <MenuItem onClick={() => { gear.close(); pickTasksImport(db, getSnapshot, settings.get().morning, toast); }}>Import from Google Tasks</MenuItem>
           <MenuItem onClick={() => { gear.close(); openDialog({ kind: 'shortcuts' }); }}>Keyboard shortcuts</MenuItem>
           <MenuItem onClick={() => { gear.close(); openDialog({ kind: 'about' }); }}>About Koop</MenuItem>
         </Popover>
