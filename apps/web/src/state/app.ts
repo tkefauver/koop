@@ -74,6 +74,8 @@ export interface Settings {
   evening: string;
   sidebarPinned: boolean;
   checkUpdates: boolean;
+  /** Order of notes: custom (drag to reorder), or sorted by created, modified or title. */
+  sort: 'custom' | 'created' | 'edited' | 'title';
 }
 
 export const settings = createStore<Settings>(
@@ -88,6 +90,7 @@ export const settings = createStore<Settings>(
     evening: '18:00',
     sidebarPinned: true,
     checkUpdates: true,
+    sort: 'custom',
   },
   'koop:settings',
 );

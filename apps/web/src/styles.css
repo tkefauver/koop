@@ -307,6 +307,8 @@ code, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 }
 .popover.menu { padding: 6px 0; }
 .menu-item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 18px 8px 16px; font-size: 14px; color: var(--fg); min-height: 34px; white-space: nowrap; }
+.menu-item .invisible { visibility: hidden; }
+.app-header .icon-btn.active-sort { color: var(--accent); }
 .menu-item:hover:not(:disabled) { background: var(--hover); }
 .menu-item:disabled { color: var(--fg-3); cursor: default; }
 .menu-item.split { justify-content: space-between; gap: 32px; }
@@ -475,6 +477,7 @@ code { background: var(--hover); padding: 1px 4px; border-radius: 3px; word-brea
   .mode-editor .editor-topbar {
     display: flex; align-items: center; justify-content: space-between; padding: 8px 20px 4px; margin: 0 -12px;
     position: sticky; top: 0; z-index: 3; background-color: var(--note-bg, var(--bg)); /* stays at the top while the note scrolls */
+    background-image: var(--note-pattern, none); background-size: var(--note-pattern-size, auto); background-position: left top;
   }
   .mode-editor .editor-topbar.scrolled { box-shadow: 0 1px 0 var(--border); }
   .mode-editor .form-title-row .pin-btn { display: none; }
@@ -512,7 +515,10 @@ code { background: var(--hover); padding: 1px 4px; border-radius: 3px; word-brea
 @media (hover: none) {
   .card-toolbar { display: none; }
   .note-card .pin-btn:not(.pinned) { display: none; }
-  .drag-handle, .check-row .item-delete { opacity: 1; }
+  .drag-handle { opacity: 1; }
+  /* Touch screens: the delete button shows only on the item being edited. */
+  .check-row .item-delete { visibility: hidden; }
+  .check-row:focus-within .item-delete { visibility: visible; opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }

@@ -52,7 +52,7 @@ export const bgById = (id: string) => BACKGROUNDS.find((b) => b.id === id) ?? BA
 export function noteStyle(color: string, bg: string, dark: boolean): React.CSSProperties {
   const c = colorById(color);
   const b = bgById(bg);
-  const style: React.CSSProperties & { '--note-bg'?: string } = {};
+  const style: React.CSSProperties & Record<`--${string}`, string> = {};
   if (c.id !== 'default') {
     style.backgroundColor = dark ? c.dark : c.light;
     style['--note-bg'] = style.backgroundColor;
@@ -63,6 +63,11 @@ export function noteStyle(color: string, bg: string, dark: boolean): React.CSSPr
     style.backgroundSize = b.size;
     style.backgroundPosition = b.position ?? 'left top';
     style.backgroundRepeat = b.repeat ?? 'repeat';
+    // Tiling patterns also go on a phone's sticky back/pin bar, so it matches the note.
+    if (style.backgroundRepeat !== 'no-repeat') {
+      style['--note-pattern'] = style.backgroundImage as string;
+      style['--note-pattern-size'] = b.size ?? 'auto';
+    }
   }
   return style;
 }

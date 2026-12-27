@@ -1,14 +1,14 @@
 // App chrome: header, sidebar, selection bar, search filters, toast.
 import { useEffect, useRef } from 'react';
 import {
-  mdiMenu, mdiMagnify, mdiClose, mdiRefresh, mdiViewGridOutline, mdiViewAgendaOutline, mdiCogOutline, mdiLightbulbOutline,
+  mdiMenu, mdiSortVariant, mdiCheck, mdiMagnify, mdiClose, mdiRefresh, mdiViewGridOutline, mdiViewAgendaOutline, mdiCogOutline, mdiLightbulbOutline,
   mdiBellOutline, mdiLabelOutline, mdiPencilOutline, mdiArchiveArrowDownOutline, mdiTrashCanOutline, mdiAccessPointNetwork,
   mdiAccessPointNetworkOff, mdiPin, mdiPinOutline, mdiBellPlusOutline, mdiPaletteOutline, mdiDotsVertical, mdiArchiveArrowUpOutline,
   mdiCheckboxMarkedOutline, mdiImageOutline, mdiBrushVariant, mdiLinkVariant, mdiMicrophoneOutline, mdiArrowLeft, mdiDeleteForeverOutline, mdiDeleteRestore, mdiUpdate,
 } from '@mdi/js';
 import { Icon, IconButton, MenuItem, Popover, usePopover } from './ui';
 import { ColorPicker, LabelPicker, ReminderPicker } from './pickers';
-import { db, getSnapshot, toast, openDialog, settings, sync, ui, useSettings, useSnapshot, useSyncStatus, useUI, View } from '../state/app';
+import { db, getSnapshot, toast, openDialog, settings, sync, ui, useSettings, useSnapshot, useSyncStatus, useUI, View, type Settings } from '../state/app';
 import * as A from '../lib/actions';
 import { dismissUpdate, useUpdate } from '../lib/updates';
 import { pickKeepImport } from '../lib/importKeep';
@@ -16,6 +16,13 @@ import { COLORS } from '../lib/colors';
 import { useDark } from '../lib/theme';
 import * as M from '../core/model';
 import { WORDMARK_SVG } from './wordmark';
+
+const SORTS: [Settings['sort'], string][] = [
+  ['custom', 'Custom order'],
+  ['edited', 'Date modified'],
+  ['created', 'Date created'],
+  ['title', 'Title (A–Z)'],
+];
 
 export function Logo() {
   return <span className="logo" dangerouslySetInnerHTML={{ __html: WORDMARK_SVG }} />;
@@ -41,6 +48,7 @@ export function Header() {
   const status = useSyncStatus();
   const searchRef = useRef<HTMLInputElement>(null);
   const gear = usePopover();
+  const sortMenu = usePopover();
 
   const online = status.relays.some((r) => r.status === 'online');
   const peers = status.peers.length;
@@ -100,6 +108,14 @@ export function Header() {
           label={syncLabel}
           onClick={() => openDialog({ kind: 'sync' })}
         />
+        <IconButton ref={sortMenu.ref} className={st.sort !== 'custom' ? 'active-sort' : ''} icon={mdiSortVariant} label="Sort notes" onClick={sortMenu.toggle} />
+        <Popover anchor={sortMenu.ref.current} open={sortMenu.open} onClose={sortMenu.close} placement="bottom-end" className="menu sort-menu">
+          {SORTS.map(([id, name]) => (
+            <MenuItem key={id} onClick={() => { sortMenu.close(); settings.set({ sort: id }); }}>
+              <Icon path={mdiCheck} size={18} className={st.sort === id ? '' : 'invisible'} /> {name}
+            </MenuItem>
+          ))}
+        </Popover>
         <IconButton icon={st.view === 'grid' ? mdiViewAgendaOutline : mdiViewGridOutline} label={st.view === 'grid' ? 'List view' : 'Grid view'} onClick={() => settings.set({ view: st.view === 'grid' ? 'list' : 'grid' })} />
         <IconButton ref={gear.ref} icon={mdiCogOutline} label="Settings" onClick={gear.toggle} />
         <Popover anchor={gear.ref.current} open={gear.open} onClose={gear.close} placement="bottom-end" className="menu">

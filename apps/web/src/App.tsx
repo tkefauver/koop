@@ -43,6 +43,22 @@ function useRouting() {
   const labelId = useUI((u) => u.labelId);
   useEffect(() => startUpdateChecks(), []);
   useEffect(() => startCaretReveal(), []);
+  // Android back: close whatever is on top (menu, dialog, open note, new note,
+  // drawer, selection), the same as pressing Escape.
+  useEffect(() => {
+    native()?.onBack?.(() => {
+      const u = ui.get();
+      if (u.drawerOpen && !document.querySelector('.popover, .modal-backdrop, .editor-backdrop')) {
+        ui.set({ drawerOpen: false });
+        return true;
+      }
+      const open = document.querySelector('.popover, .fab-menu, .modal-backdrop, .editor-backdrop, .composer.open') || u.selected.length;
+      if (!open) return false;
+      const target = (document.activeElement as HTMLElement | null) ?? document.body;
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      return true;
+    });
+  }, []);
 
   useEffect(() => {
     const h = location.hash;
@@ -245,6 +261,14 @@ export default function App() {
     let empty: { icon: string; text: string } | null = null;
     let composer = false;
     let banner: 'trash' | 'filters' | null = null;
+    // Sorted views replace the custom (drag) order, so dragging is off there.
+    const sortMode = st.sort;
+    const sorted = (list: M.Note[]) => {
+      if (sortMode === 'created') return [...list].sort((a, b) => b.created - a.created);
+      if (sortMode === 'edited') return [...list].sort((a, b) => b.edited - a.edited);
+      if (sortMode === 'title') return [...list].sort((a, b) => (a.title.trim() || '\uffff').localeCompare(b.title.trim() || '\uffff', undefined, { sensitivity: 'base', numeric: true }) || b.edited - a.edited);
+      return list;
+    };
     const pinOthers = (list: M.Note[]): Sec[] => {
       const pinned = list.filter((n) => n.pinned);
       const others = list.filter((n) => !n.pinned);
@@ -303,9 +327,10 @@ export default function App() {
         break;
       }
     }
+    if (sortMode !== 'custom') sections = sections.map((x) => (x.sortable ? { ...x, notes: sorted(x.notes), sortable: false } : x));
     sections = sections.filter((x) => x.notes.length);
     return { sections, empty, composer, banner };
-  }, [s, view, labelId, search, composing]);
+  }, [s, view, labelId, search, composing, st.sort]);
 
   visible.current = content.sections.map((x) => x.notes);
   const trashCount = content.banner === 'trash' && content.sections[0]?.notes.length;

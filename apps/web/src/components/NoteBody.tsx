@@ -254,11 +254,20 @@ export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: s
     const idx = list.findIndex((x) => x.id === it.id);
     const ids = [it.id];
     if (it.indent === 0) for (let i = idx + 1; i < list.length && list[i].indent > 0; i++) ids.push(list[i].id);
-    const rects = list.map((x) => refs.current.get(x.id)?.closest('.check-row')?.getBoundingClientRect() ?? new DOMRect());
-    setDrag({ id: it.id, ids, y0: e.clientY, x0: e.clientX, dy: 0, dx: 0, target: idx, rects });
+    // Row positions are measured once the nested items are hidden (below).
+    setDrag({ id: it.id, ids, y0: e.clientY, x0: e.clientX, dy: 0, dx: 0, target: idx, rects: [] });
   };
+  // While dragging, only the dragged item shows; its nested items are hidden
+  // (they still move with it). Measure the rows after that layout change.
+  useLayoutEffect(() => {
+    if (!drag || drag.rects.length) return;
+    const rowRect = (id: string) => refs.current.get(id)?.closest('.check-row')?.getBoundingClientRect() ?? new DOMRect();
+    const head = rowRect(drag.id);
+    const rects = unchecked.map((x) => (x.id !== drag.id && drag.ids.includes(x.id) ? new DOMRect(head.left, head.bottom, head.width, 0) : rowRect(x.id)));
+    setDrag({ ...drag, rects });
+  }, [drag, unchecked]);
   const moveDrag = (e: React.PointerEvent) => {
-    if (!drag) return;
+    if (!drag || !drag.rects.length) return;
     const y = e.clientY;
     let target = drag.rects.findIndex((r) => y < r.top + r.height / 2);
     if (target < 0) target = drag.rects.length;
@@ -291,7 +300,8 @@ export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: s
   };
 
   const row = (it: M.Item, list: M.Item[], i: number) => {
-    const dragging = drag?.ids.includes(it.id);
+    const dragging = drag?.id === it.id;
+    if (drag && !dragging && drag.ids.includes(it.id)) return null; // nested under the dragged item
     const showLine = drag && !dragging && list === unchecked && drag.target === i;
     return (
       <div
@@ -323,7 +333,7 @@ export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: s
           onPaste={(e) => onPaste(e, it)}
         />
         {!readOnly && (
-          <IconButton small className="item-delete" icon={mdiClose} label="Delete" tabIndex={-1} onClick={() => M.deleteItem(db, it.id, it.note)} />
+          <IconButton small className="item-delete" icon={mdiClose} label="Delete" tabIndex={-1} onPointerDown={(e) => e.preventDefault()} onClick={() => M.deleteItem(db, it.id, it.note)} />
         )}
       </div>
     );

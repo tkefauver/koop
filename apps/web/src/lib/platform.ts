@@ -18,6 +18,8 @@ export interface NativeBridge {
   /** Links the OS hands the app (koop://pair…), including the one it was launched with. */
   onOpenUrl?: (cb: (url: string) => void) => void;
   onNew?: (cb: (kind: 'note' | 'list') => void) => void;
+  /** Android's system back. The handler returns false when there was nothing to close, and the app is then sent to the background. */
+  onBack?: (cb: () => boolean) => void;
 }
 
 declare global {
@@ -65,6 +67,11 @@ function capacitorBridge(): NativeBridge | null {
     bridge.onOpenUrl = (cb) => {
       app.addListener?.('appUrlOpen', (e: { url?: string }) => e.url && cb(e.url));
       Promise.resolve(app.getLaunchUrl?.()).then((r: { url?: string } | undefined) => r?.url && cb(r.url)).catch(() => {});
+    };
+    bridge.onBack = (cb) => {
+      app.addListener?.('backButton', () => {
+        if (!cb()) app.minimizeApp?.();
+      });
     };
   }
 
