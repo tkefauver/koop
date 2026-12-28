@@ -15,6 +15,8 @@ import * as A from './lib/actions';
 import { useApplyTheme } from './lib/theme';
 import { native } from './lib/platform';
 import { parsePairing } from './sync/manager';
+import { useContributions } from './plugins/contributions';
+import { noteView } from './plugins/notes';
 
 // ------------------------------------------------------------------ routing
 
@@ -252,6 +254,7 @@ export default function App() {
   const labelId = useUI((u) => u.labelId);
   // Filtering follows typing at low priority, so the search box never waits on it.
   const search = useDeferredValue(useUI((u) => u.search));
+  const query = useContributions().parseSearch(search.text.trim());
   const composing = useUI((u) => u.composing);
   const selecting = useUI((u) => u.selected.length > 0);
   const visible = useRef<M.Note[][]>([]);
@@ -321,7 +324,7 @@ export default function App() {
         if (!filtering) {
           banner = 'filters';
         } else {
-          const results = live.filter((n) => M.matchesSearch(s, n, search));
+          const results = live.filter((n) => M.matchesSearch(s, n, search, query ? (x) => query.matches(noteView(s, x)) : undefined));
           sections = [
             { label: results.some((n) => n.pinned) ? 'Pinned' : undefined, notes: results.filter((n) => n.pinned), sortable: false },
             { label: results.some((n) => n.pinned) ? 'Others' : undefined, notes: results.filter((n) => !n.pinned), sortable: false },
@@ -334,7 +337,7 @@ export default function App() {
     if (sortMode !== 'custom') sections = sections.map((x) => (x.sortable ? { ...x, notes: sorted(x.notes), sortable: false } : x));
     sections = sections.filter((x) => x.notes.length);
     return { sections, empty, composer, banner };
-  }, [s, view, labelId, search, composing, st.sort]);
+  }, [s, view, labelId, search, query, composing, st.sort]);
 
   visible.current = content.sections.map((x) => x.notes);
   const trashCount = content.banner === 'trash' && content.sections[0]?.notes.length;

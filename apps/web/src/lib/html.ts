@@ -1,9 +1,16 @@
 import DOMPurify from 'dompurify';
 
-const ALLOWED_TAGS = ['b', 'strong', 'i', 'em', 'u', 'h1', 'h2', 'div', 'p', 'br', 'span', 'a', 'ul', 'ol', 'li'];
+// The note format. It belongs to the core and doesn't depend on which plugins are
+// enabled: a note's body syncs as one value, so a device that stripped a tag it
+// can't create itself would remove that formatting on every device.
+const ALLOWED_TAGS = [
+  'b', 'strong', 'i', 'em', 'u', 's', 'del', 'sub', 'sup', 'mark', 'code', 'a', 'span', 'br',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'div', 'p', 'ul', 'ol', 'li', 'blockquote', 'pre', 'hr',
+  'table', 'thead', 'tbody', 'tr', 'th', 'td',
+];
 
 export function sanitize(html: string): string {
-  return DOMPurify.sanitize(html, { ALLOWED_TAGS, ALLOWED_ATTR: ['href'] });
+  return DOMPurify.sanitize(html, { ALLOWED_TAGS, ALLOWED_ATTR: ['href', 'colspan', 'rowspan'] });
 }
 
 const URL_RE = /\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/gi;

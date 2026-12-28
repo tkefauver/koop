@@ -14,7 +14,8 @@
 import { Clock } from './hlc';
 import { BlobRef, BlobStore, MemoryBlobStore, dataUrlToBlob, hashDataUrl, isBlobRef, isLargeDataUrl, refToDataUrl } from './blobs';
 
-export type Kind = 'note' | 'item' | 'label' | 'att' | 'block';
+/** 'x' records belong to plugins (ids `x.<plugin>.<name>`); versions without plugins store and forward them. */
+export type Kind = 'note' | 'item' | 'label' | 'att' | 'block' | 'x';
 
 export interface Field {
   v: unknown;

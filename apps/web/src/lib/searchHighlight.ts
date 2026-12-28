@@ -4,6 +4,7 @@
 // opened note to its first match once. Text inside textareas and inputs (checklist
 // items, titles in the editor) can't be painted, so their rows get a class instead.
 import { useEffect } from 'react';
+import { useContributions } from '../plugins/contributions';
 
 const NAME = 'koop-search';
 const NAME_NOTE = 'koop-search-note';
@@ -43,9 +44,10 @@ function scrollBoxTo(box: Element, top: number, pad = 24, force = false) {
 }
 
 export function useSearchHighlight(active: boolean, text: string) {
+  const parsed = useContributions().parseSearch(active ? text.trim() : '');
   useEffect(() => {
     const q = active ? text.trim().toLowerCase() : '';
-    const words = q.split(/\s+/).filter(Boolean);
+    const words = parsed ? parsed.highlight : q.split(/\s+/).filter(Boolean);
     const H = (window as unknown as { Highlight?: HighlightCtor }).Highlight;
     const registry = supported() ? (CSS as unknown as { highlights: Map<string, unknown> }).highlights : null;
     const clear = () => {
@@ -53,7 +55,7 @@ export function useSearchHighlight(active: boolean, text: string) {
       registry?.delete(NAME_NOTE);
       document.querySelectorAll('.search-hit').forEach((el) => el.classList.remove('search-hit'));
     };
-    if (!q) { clear(); return; }
+    if (!words.length) { clear(); return; }
 
     let scrolledNote: Element | null = null;
     let frame = 0;
@@ -142,5 +144,5 @@ export function useSearchHighlight(active: boolean, text: string) {
     });
     mo.observe(document.body, { subtree: true, childList: true, characterData: true });
     return () => { mo.disconnect(); clearTimeout(frame); clear(); };
-  }, [active, text]);
+  }, [active, text, parsed]);
 }

@@ -14,10 +14,9 @@
 // checklist items on their parent's note. Notes get ids derived from the task
 // ids, so importing the same export again skips tasks that are already there.
 import { unzip } from 'fflate';
-import { DB } from '../core/db';
-import * as M from '../core/model';
+import type { Note, NotesApi, PluginContext, Reminder, Repeat } from '@koop/plugin-api';
 
-const nextOccurrenceFrom = (r: M.Reminder, after: number) => M.nextOccurrence(r, after);
+const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 interface TakeoutTask {
   id?: string;
@@ -100,7 +99,7 @@ export function reminderTime(t: TakeoutTask, morning: string): number | null {
   return new Date(+m[1], +m[2] - 1, +m[3], Number.isFinite(h) ? h : 8, Number.isFinite(min) ? min : 0).getTime();
 }
 
-const FREQ: Record<string, M.Repeat> = { DAILY: 'daily', WEEKLY: 'weekly', MONTHLY: 'monthly', YEARLY: 'yearly' };
+const FREQ: Record<string, Repeat> = { DAILY: 'daily', WEEKLY: 'weekly', MONTHLY: 'monthly', YEARLY: 'yearly' };
 const BYDAY: Record<string, number> = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
 
 /** Find a repeat rule (RRULE text, e.g. "RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE") anywhere on a task. */
@@ -115,7 +114,7 @@ function findRule(v: unknown, depth = 0): string | null {
 }
 
 /** The repeat part of a reminder from a task's recurrence rule, or null if it doesn't repeat (or the rule isn't understood). */
-export function taskRepeat(t: object): Pick<M.Reminder, 'repeat' | 'every' | 'days' | 'until'> | null {
+export function taskRepeat(t: object): Pick<Reminder, 'repeat' | 'every' | 'days' | 'until'> | null {
   const rule = findRule(t);
   if (!rule) return null;
   const parts = new Map(
@@ -123,7 +122,7 @@ export function taskRepeat(t: object): Pick<M.Reminder, 'repeat' | 'every' | 'da
   );
   const repeat = FREQ[(parts.get('FREQ') ?? '').toUpperCase()];
   if (!repeat) return null;
-  const out: Pick<M.Reminder, 'repeat' | 'every' | 'days' | 'until'> = { repeat };
+  const out: Pick<Reminder, 'repeat' | 'every' | 'days' | 'until'> = { repeat };
   const every = parseInt(parts.get('INTERVAL') ?? '1', 10);
   if (every > 1) out.every = every;
   if (repeat === 'weekly' && parts.get('BYDAY')) {
@@ -141,12 +140,12 @@ const time = (s?: string) => {
 };
 
 /** Work out a repeat from the dates of a repeating task's exported copies (Takeout lists each occurrence as its own task). */
-export function inferRepeat(times: number[]): Pick<M.Reminder, 'repeat' | 'every'> | null {
+export function inferRepeat(times: number[]): Pick<Reminder, 'repeat' | 'every'> | null {
   const sorted = [...new Set(times)].sort((a, b) => a - b);
   const gaps = sorted.slice(1).map((t, i) => (t - sorted[i]) / 86400000).filter((g) => g > 0.5).sort((a, b) => a - b);
   if (!gaps.length) return null;
   const g = gaps[Math.floor(gaps.length / 2)]; // median, so a skipped or doubled day doesn't matter
-  const out = (repeat: M.Repeat, every: number): Pick<M.Reminder, 'repeat' | 'every'> => (every > 1 ? { repeat, every } : { repeat });
+  const out = (repeat: Repeat, every: number): Pick<Reminder, 'repeat' | 'every'> => (every > 1 ? { repeat, every } : { repeat });
   if (g < 1.5) return out('daily', 1);
   if (g < 26 && Math.abs(g / 7 - Math.round(g / 7)) < 0.15) return out('weekly', Math.round(g / 7));
   if (g >= 26 && g < 360) return out('monthly', Math.max(1, Math.round(g / 30.44)));
@@ -156,12 +155,12 @@ export function inferRepeat(times: number[]): Pick<M.Reminder, 'repeat' | 'every
 
 const norm = (t: string) => t.trim().replace(/\s+/g, ' ').toLowerCase();
 
-export function importTasks(db: DB, snap: () => M.Snapshot, lists: TakeoutList[], morning = '08:00', now = Date.now()): TasksImportResult {
+export function importTasks(notes: NotesApi, lists: TakeoutList[], morning = '08:00', now = Date.now()): TasksImportResult {
   const result: TasksImportResult = { imported: 0, skipped: 0, reminders: 0, recurring: 0, completed: 0, attached: 0, doneSkipped: 0 };
   // Reminders set on Keep notes come with a link to the note. Keep's export has
   // no note ids, so match by title and put the reminder on the imported note.
-  const byTitle = new Map<string, M.Note>();
-  for (const n of snap().notes) {
+  const byTitle = new Map<string, Note>();
+  for (const n of notes.list()) {
     if (n.trashed || n.id.startsWith('gtask') || !n.title.trim()) continue;
     const k = norm(n.title);
     const had = byTitle.get(k);
@@ -189,14 +188,14 @@ export function importTasks(db: DB, snap: () => M.Snapshot, lists: TakeoutList[]
       const times = group.map((t) => reminderTime(t, morning)).filter((x): x is number => x !== null).sort((a, b) => a - b);
       const rep = open[open.length - 1] ?? group[group.length - 1];
       const rule = taskRepeat(rep) ?? (group.length > 1 ? inferRepeat(times) : null);
-      let reminder: M.Reminder | null = null;
+      let reminder: Reminder | null = null;
       if (!done && rule) {
         const openTimes = open.map((t) => reminderTime(t, morning)).filter((x): x is number => x !== null).sort((a, b) => a - b);
         const first = times[0] ?? openTimes[0];
         if (first !== undefined) {
           const upcoming = openTimes.find((t) => t > now);
-          const base: M.Reminder = { at: first, ...rule };
-          const at = upcoming ?? nextOccurrenceFrom(base, now);
+          const base: Reminder = { at: first, ...rule };
+          const at = upcoming ?? notes.nextOccurrence(base, now);
           if (at) reminder = { ...base, at, start: first };
         }
       } else if (!done) {
@@ -209,7 +208,7 @@ export function importTasks(db: DB, snap: () => M.Snapshot, lists: TakeoutList[]
         if (done) {
           result.doneSkipped++;
         } else if (reminder && !(keepNote.reminder && keepNote.reminder.at === reminder.at && keepNote.reminder.repeat === reminder.repeat)) {
-          db.set(keepNote.id, 'note', { rem: reminder, remFired: 0 });
+          notes.update(keepNote.id, { reminder });
           result.attached++;
           if (reminder.repeat !== 'none') result.recurring++;
         } else {
@@ -219,25 +218,23 @@ export function importTasks(db: DB, snap: () => M.Snapshot, lists: TakeoutList[]
       }
 
       const id = taskId(list.id ?? listName ?? '', key.startsWith('r:') ? { id: key } : rep);
-      if (M.existsLive(db, id)) {
+      if (notes.get(id)) {
         result.skipped++;
         continue;
       }
-      if (listName && !labelId) labelId = M.createLabel(db, snap(), listName);
+      if (listName && !labelId) labelId = notes.ensureLabel(listName);
       const subs = (subtasks.get(rep.id ?? '') ?? []).sort(byPos);
       const created = time(rep.created) ?? time(rep.updated);
-      db.batch(() => {
-        M.createNote(db, {
-          id,
-          title: (rep.title ?? '').trim(),
-          content: M.escapeHtml((rep.notes ?? '').trim()).replace(/\n/g, '<br>'),
-          isList: subs.length > 0,
-          items: subs.map((s) => ({ text: [s.title?.trim(), s.notes?.trim()].filter(Boolean).join(' – '), checked: s.status === 'completed' })),
-          archived: done,
-          labels: labelId ? [labelId] : [],
-          reminder,
-        });
-        if (created) db.set(id, 'note', { created, edited: time(rep.completed) ?? time(rep.updated) ?? created, order: created });
+      notes.create({
+        id,
+        title: (rep.title ?? '').trim(),
+        content: escapeHtml((rep.notes ?? '').trim()).replace(/\n/g, '<br>'),
+        isList: subs.length > 0,
+        items: subs.map((s) => ({ text: [s.title?.trim(), s.notes?.trim()].filter(Boolean).join(' – '), checked: s.status === 'completed' })),
+        archived: done,
+        labels: labelId ? [labelId] : [],
+        reminder,
+        ...(created ? { created, edited: time(rep.completed) ?? time(rep.updated) ?? created } : {}),
       });
       result.imported++;
       if (reminder) result.reminders++;
@@ -248,35 +245,32 @@ export function importTasks(db: DB, snap: () => M.Snapshot, lists: TakeoutList[]
   return result;
 }
 
-export function pickTasksImport(db: DB, snap: () => M.Snapshot, morning: string, notify: (text: string) => void) {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = '.zip,application/zip,.json,application/json';
-  input.onchange = async () => {
-    const file = input.files?.[0];
-    if (!file) return;
-    notify('Reading Google Tasks export…');
-    try {
-      const lists = await readTasksFile(file);
-      if (!lists.length) {
-        notify('No Google Tasks found. Choose the Takeout .zip, or Tasks.json from Takeout/Tasks.');
-        return;
-      }
-      const r = importTasks(db, snap, lists, morning);
-      if (!r.imported && !r.attached) {
-        notify(r.skipped ? `Nothing new: ${r.skipped} reminder${r.skipped === 1 ? ' was' : 's were'} already imported` : 'No tasks to import');
-        return;
-      }
-      const parts: string[] = [];
-      if (r.attached) parts.push(`Added ${r.attached} reminder${r.attached === 1 ? '' : 's'} to your Keep notes`);
-      if (r.imported) parts.push(`${r.attached ? 'created' : 'Imported'} ${r.imported} note${r.imported === 1 ? '' : 's'} from Google Tasks${r.reminders ? ` (${r.reminders} with reminders)` : ''}`);
-      if (r.recurring) parts.push(`${r.recurring} repeating`);
-      if (r.completed) parts.push(`${r.completed} completed (archived)`);
-      if (r.skipped) parts.push(`${r.skipped} already imported`);
-      notify(parts.join(' • '));
-    } catch (e) {
-      notify(`Import failed: ${(e as Error).message || e}`);
+/** Ask for an export, import it and report what happened. */
+export async function runTasksImport({ notes, ui, app }: PluginContext) {
+  const file = await ui.pickFile({ accept: '.zip,application/zip,.json,application/json' });
+  if (!file) return;
+  const { morning } = app.reminderTimes();
+  const notify = ui.toast;
+  notify('Reading Google Tasks export…');
+  try {
+    const lists = await readTasksFile(file);
+    if (!lists.length) {
+      notify('No Google Tasks found. Choose the Takeout .zip, or Tasks.json from Takeout/Tasks.');
+      return;
     }
-  };
-  input.click();
+    const r = importTasks(notes, lists, morning);
+    if (!r.imported && !r.attached) {
+      notify(r.skipped ? `Nothing new: ${r.skipped} reminder${r.skipped === 1 ? ' was' : 's were'} already imported` : 'No tasks to import');
+      return;
+    }
+    const parts: string[] = [];
+    if (r.attached) parts.push(`Added ${r.attached} reminder${r.attached === 1 ? '' : 's'} to your Keep notes`);
+    if (r.imported) parts.push(`${r.attached ? 'created' : 'Imported'} ${r.imported} note${r.imported === 1 ? '' : 's'} from Google Tasks${r.reminders ? ` (${r.reminders} with reminders)` : ''}`);
+    if (r.recurring) parts.push(`${r.recurring} repeating`);
+    if (r.completed) parts.push(`${r.completed} completed (archived)`);
+    if (r.skipped) parts.push(`${r.skipped} already imported`);
+    notify(parts.join(' • '));
+  } catch (e) {
+    notify(`Import failed: ${(e as Error).message || e}`);
+  }
 }

@@ -8,6 +8,7 @@ import * as M from '../core/model';
 import * as A from '../lib/actions';
 import { noteStyle } from '../lib/colors';
 import { linkifyText } from '../lib/html';
+import { contributions } from '../plugins/contributions';
 
 const MAX_PREVIEW_ITEMS = 10;
 
@@ -34,14 +35,15 @@ export const NoteCard = memo(function NoteCard({ note, items, atts, selected, se
     else ui.set({ openNote: note.id, focused: note.id });
   };
 
-  const q = useUI((u) => (u.view === 'search' ? u.search.text.trim().toLowerCase() : ''));
+  const q = useUI((u) => (u.view === 'search' ? u.search.text.trim() : ''));
   let unchecked = moveChecked ? items.filter((i) => !i.checked) : items;
   let checkedCount = moveChecked ? items.length - unchecked.length : 0;
   // Searching: if the first matching item is past the preview (or among the hidden
   // checked items), start the preview at it so the match shows on the card.
   let skipped = 0;
   if (q && note.isList) {
-    const hit = items.findIndex((i) => i.text.toLowerCase().includes(q));
+    const words = contributions.parseSearch(q)?.highlight ?? [q.toLowerCase()];
+    const hit = items.findIndex((i) => words.some((w) => i.text.toLowerCase().includes(w)));
     const shownIdx = hit >= 0 ? unchecked.indexOf(items[hit]) : -1;
     if (hit >= 0 && (shownIdx < 0 || shownIdx >= MAX_PREVIEW_ITEMS)) {
       skipped = Math.max(0, hit - 1);
@@ -81,7 +83,7 @@ export const NoteCard = memo(function NoteCard({ note, items, atts, selected, se
           <div className="card-list">
             {skipped > 0 && <div className="card-more">…</div>}
             {unchecked.slice(0, MAX_PREVIEW_ITEMS).map((it) => (
-              <div key={it.id} className={`card-item ${it.checked ? 'checked' : ''} ${it.indent ? 'indent' : ''}`}>
+              <div key={it.id} className={`card-item ${it.checked ? 'checked' : ''}`} style={it.indent ? ({ '--depth': it.indent } as React.CSSProperties) : undefined}>
                 <button
                   type="button"
                   className="check-box"

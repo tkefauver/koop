@@ -10,6 +10,7 @@ import { sanitize, linkify, extractUrls } from '../lib/html';
 import { fmtReminder } from '../lib/time';
 import { addImages } from './NoteToolbar';
 import { renderDrawing } from '../lib/drawing';
+import { contributions, useContributions } from '../plugins/contributions';
 
 // ------------------------------------------------------------------ rich text
 
@@ -28,7 +29,8 @@ export function RichText({ noteId, ensureId, html, placeholder, autoFocus, readO
   useLayoutEffect(() => {
     if (!el.current) return;
     if (html !== last.current) {
-      el.current.innerHTML = html;
+      // Synced and imported notes may hold anything: never put them in the page as they are.
+      el.current.innerHTML = sanitize(html);
       last.current = html;
     }
   }, [html, noteId]);
@@ -69,7 +71,8 @@ export function RichText({ noteId, ensureId, html, placeholder, autoFocus, readO
           void addImages(ensureId(), files);
           return;
         }
-        const text = e.clipboardData.getData('text/plain');
+        const plain = e.clipboardData.getData('text/plain');
+        const text = contributions.paste({ html: e.clipboardData.getData('text/html'), text: plain }) ?? plain;
         if (text) {
           e.preventDefault();
           document.execCommand('insertText', false, text);
@@ -113,6 +116,9 @@ export function FormatMenu({ anchor, open, onClose }: { anchor: HTMLElement | nu
 
 // ------------------------------------------------------------------ checklist
 
+/** Width of one nesting level; also in styles.css. */
+const INDENT_PX = 24;
+
 interface Focus {
   id: string;
   caret: number | 'end';
@@ -121,6 +127,7 @@ interface Focus {
 export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: string | null; ensureId: () => string; readOnly?: boolean; autoFocus?: boolean }) {
   const s = useSnapshot();
   const st = useSettings();
+  const maxIndent = useContributions().maxIndent();
   const items = noteId ? M.itemsOf(s, noteId) : [];
   const refs = useRef(new Map<string, HTMLTextAreaElement>());
   const pendingFocus = useRef<Focus | null>(null);
@@ -162,13 +169,12 @@ export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: s
     db.batch(() => {
       M.updateItem(db, it.id, { checked: value }, it.note);
       // checking a parent checks its sub-items
-      if (it.indent === 0) {
-        const all = M.itemsOf(getSnapshot(), it.note);
-        const idx = all.findIndex((x) => x.id === it.id);
-        for (let i = idx + 1; i < all.length && all[i].indent > 0; i++) M.updateItem(db, all[i].id, { checked: value });
-      }
+      for (const x of M.subtreeOf(M.itemsOf(getSnapshot(), it.note), it.id).slice(1)) M.updateItem(db, x.id, { checked: value });
     });
   };
+
+  const shift = (it: M.Item, dir: 1 | -1, list: M.Item[]) =>
+    M.shiftIndent(db, M.itemsOf(getSnapshot(), it.note), it.id, dir, list[list.findIndex((x) => x.id === it.id) - 1], maxIndent);
 
   const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>, it: M.Item, list: M.Item[]) => {
     const ta = e.currentTarget;
@@ -185,7 +191,7 @@ export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: s
     } else if (e.key === 'Backspace' && ta.selectionStart === 0 && ta.selectionEnd === 0) {
       if (it.indent > 0) {
         e.preventDefault();
-        M.updateItem(db, it.id, { indent: 0 }, it.note);
+        shift(it, -1, list);
         return;
       }
       const prev = list[idx - 1];
@@ -220,10 +226,10 @@ export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: s
     } else if ((e.key === 'Tab' && !e.shiftKey) || ((e.ctrlKey || e.metaKey) && e.key === ']')) {
       if (idx === 0 && e.key === 'Tab') return;
       e.preventDefault();
-      if (idx > 0) M.updateItem(db, it.id, { indent: 1 }, it.note);
+      shift(it, 1, list);
     } else if ((e.key === 'Tab' && e.shiftKey) || ((e.ctrlKey || e.metaKey) && e.key === '[')) {
       e.preventDefault();
-      M.updateItem(db, it.id, { indent: 0 }, it.note);
+      shift(it, -1, list);
     }
   };
 
@@ -252,8 +258,7 @@ export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: s
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     const list = unchecked;
     const idx = list.findIndex((x) => x.id === it.id);
-    const ids = [it.id];
-    if (it.indent === 0) for (let i = idx + 1; i < list.length && list[i].indent > 0; i++) ids.push(list[i].id);
+    const ids = M.subtreeOf(list, it.id).map((x) => x.id);
     // Row positions are measured once the nested items are hidden (below).
     setDrag({ id: it.id, ids, y0: e.clientY, x0: e.clientX, dy: 0, dx: 0, target: idx, rects: [] });
   };
@@ -291,8 +296,10 @@ export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: s
         const hi = after?.order ?? lo + block.length + 1;
         block.forEach((b, i) => M.updateItem(db, b.id, { order: lo + ((hi - lo) * (i + 1)) / (block.length + 1) }));
         const head = block[0];
-        if (drag.dx > 24 && before) M.updateItem(db, head.id, { indent: 1 });
-        else if (drag.dx < -24 || !before) M.updateItem(db, head.id, { indent: 0 });
+        const steps = Math.abs(drag.dx) > INDENT_PX ? Math.trunc(drag.dx / INDENT_PX) : 0;
+        const wanted = steps > 0 ? Math.max(head.indent, Math.min(head.indent + steps, maxIndent)) : head.indent + steps;
+        const indent = before ? Math.max(0, Math.min(wanted, before.indent + 1)) : 0;
+        M.setIndent(db, M.itemsOf(getSnapshot(), head.note), head.id, indent, maxIndent);
         M.touchNote(db, head.note);
       });
     }
@@ -302,12 +309,16 @@ export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: s
   const row = (it: M.Item, list: M.Item[], i: number) => {
     const dragging = drag?.id === it.id;
     if (drag && !dragging && drag.ids.includes(it.id)) return null; // nested under the dragged item
+    const reach = 16 + INDENT_PX * maxIndent; // how far a dragged row follows the pointer sideways
     const showLine = drag && !dragging && list === unchecked && drag.target === i;
     return (
       <div
         key={it.id}
-        className={`check-row ${it.checked ? 'checked' : ''} ${it.indent ? 'indent' : ''} ${dragging ? 'dragging' : ''} ${showLine ? 'drop-before' : ''}`}
-        style={dragging ? { transform: `translate(${Math.max(-40, Math.min(40, drag!.dx))}px, ${drag!.dy}px)` } : undefined}
+        className={`check-row ${it.checked ? 'checked' : ''} ${dragging ? 'dragging' : ''} ${showLine ? 'drop-before' : ''}`}
+        style={{
+          ...(it.indent ? { '--depth': it.indent } : {}),
+          ...(dragging ? { transform: `translate(${Math.max(-reach, Math.min(reach, drag!.dx))}px, ${drag!.dy}px)` } : {}),
+        } as React.CSSProperties}
       >
         {!readOnly && (!it.checked || !st.moveCheckedToBottom) ? (
           <span className="drag-handle" onPointerDown={(e) => startDrag(e, it)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={() => setDrag(null)} title="Drag to reorder">

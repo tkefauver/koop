@@ -12,7 +12,7 @@ import { db, getSnapshot, toast, openDialog, settings, sync, ui, useSettings, us
 import * as A from '../lib/actions';
 import { dismissUpdate, useUpdate } from '../lib/updates';
 import { pickKeepImport } from '../lib/importKeep';
-import { pickTasksImport } from '../lib/importTasks';
+import { useContributions } from '../plugins/contributions';
 import { COLORS } from '../lib/colors';
 import { useDark } from '../lib/theme';
 import * as M from '../core/model';
@@ -50,6 +50,7 @@ export function Header() {
   const searchRef = useRef<HTMLInputElement>(null);
   const gear = usePopover();
   const sortMenu = usePopover();
+  const contrib = useContributions();
 
   const online = status.relays.some((r) => r.status === 'online');
   const peers = status.peers.length;
@@ -121,10 +122,11 @@ export function Header() {
         <IconButton ref={gear.ref} icon={mdiCogOutline} label="Settings" onClick={gear.toggle} />
         <Popover anchor={gear.ref.current} open={gear.open} onClose={gear.close} placement="bottom-end" className="menu">
           <MenuItem onClick={() => { gear.close(); openDialog({ kind: 'settings' }); }}>Settings</MenuItem>
+          <MenuItem onClick={() => { gear.close(); openDialog({ kind: 'plugins' }); }}>Plugins</MenuItem>
           <MenuItem onClick={() => { gear.close(); openDialog({ kind: 'sync' }); }}>Devices &amp; sync</MenuItem>
           <MenuItem onClick={() => { gear.close(); settings.set({ theme: isDarkNow() ? 'light' : 'dark' }); }}>{isDarkNow() ? 'Disable dark theme' : 'Enable dark theme'}</MenuItem>
           <MenuItem onClick={() => { gear.close(); pickKeepImport(db, getSnapshot, toast); }}>Import from Google Keep</MenuItem>
-          <MenuItem onClick={() => { gear.close(); pickTasksImport(db, getSnapshot, settings.get().morning, toast); }}>Import from Google Tasks</MenuItem>
+          {contrib.importers().map((i) => <MenuItem key={i.key} onClick={() => { gear.close(); i.run(); }}>{i.title}</MenuItem>)}
           <MenuItem onClick={() => { gear.close(); openDialog({ kind: 'shortcuts' }); }}>Keyboard shortcuts</MenuItem>
           <MenuItem onClick={() => { gear.close(); openDialog({ kind: 'about' }); }}>About Koop</MenuItem>
         </Popover>
@@ -236,6 +238,7 @@ export function SearchFilters() {
   const dark = useDark();
   const usedColors = new Set(s.notes.filter((n) => !n.trashed).map((n) => n.color));
   const set = (patch: Partial<M.SearchFilter>) => ui.set((u) => ({ search: { ...u.search, ...patch } }));
+  const help = useContributions().searchHelp();
   const types = TYPES.filter((t) => s.notes.some((n) => M.matchesSearch(s, n, { text: '', type: t.id })));
   return (
     <div className="search-filters">
@@ -281,6 +284,19 @@ export function SearchFilters() {
               />
             ))}
           </div>
+        </section>
+      )}
+      {help.length > 0 && (
+        <section>
+          <h3>Search tips</h3>
+          <dl className="search-help">
+            {help.map((h) => (
+              <div key={h.example}>
+                <dt><code>{h.example}</code></dt>
+                <dd>{h.description}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
       )}
     </div>

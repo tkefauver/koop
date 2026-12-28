@@ -15,7 +15,9 @@ koop/
 ├─ apps/web        React app + CRDT data layer + sync engine (shared by every platform)
 ├─ apps/desktop    Electron shell (main.mjs, preload.cjs, electron-builder config)
 ├─ apps/mobile     Capacitor shell (capacitor.config.json)
-└─ packages/relay  Node LAN relay: WebRTC signaling, fallback relay, mDNS, static hosting
+├─ packages/relay  Node LAN relay: WebRTC signaling, fallback relay, mDNS, static hosting
+├─ packages/plugin-api  The API plugins are written against
+└─ plugins/        Optional features, each turned on or off in Settings
 ```
 
 ## Quick start
@@ -26,6 +28,7 @@ npm run dev            # web app with hot reload at http://localhost:5173
 npm test               # unit + sync tests (includes an end-to-end relay test)
 npm run build          # production build → apps/web/dist
 npm run relay          # serve the build + run a relay on :47474 for the LAN
+npm run docs           # plugin guides + API reference → dist/docs
 ```
 
 Open `http://<your-ip>:47474` on any phone, tablet or laptop on the same Wi-Fi. Then use **Devices & sync → Add a device** (the QR code or link) to pair it.
@@ -61,6 +64,15 @@ npx cap open android     # build/run from Android Studio / Xcode
 ```
 
 **Android:** the config already sets the `http` scheme with cleartext and mixed content allowed, so `ws://` LAN connections work. The plugins add their own permissions (multicast, notifications).
+
+## Plugins
+
+Koop itself is a Google Keep replacement. Features beyond that are plugins, which can be turned on or off per device and have their own settings.
+
+* [Using plugins](docs/user-guide.md), with a guide for each included plugin
+* [Writing a plugin](docs/writing-plugins.md)
+
+The API is defined in [`packages/plugin-api`](packages/plugin-api/src/index.ts). The host that runs plugins is in `apps/web/src/plugins`. Core code never refers to a particular plugin, and it keeps the whole note format whichever plugins are on.
 
 ## How sync works
 
@@ -150,7 +162,7 @@ Brand assets live in `brand/` (SVG sources for the egg mark and the W1 wordmark)
 * **End-to-end encryption:** the sync space code is a shared secret that never leaves your devices. From it each device derives a room name (a SHA-256 hash, the only thing a relay sees) and a 256-bit AES-GCM key (HKDF-SHA-256). Every message between devices is encrypted with that key, over the relay and over WebRTC alike, so neither the relay nor anyone on the network can read notes or learn the code. Messages that fail to decrypt are dropped, and a link that keeps sending them is closed. Encryption uses the audited `@noble/ciphers` and `@noble/hashes` libraries, because browsers only offer WebCrypto on https/localhost pages.
 * Anyone who has your pairing link or code can join your sync space, so treat it like a password. **Devices & sync → ⋮ → Block** refuses a device on all your devices; **Leave and start a new sync space** rotates the code.
 * Sync protocol 2 (Koop 0.1.10+) is encrypted and isn't compatible with older versions: update every device.
-* Note HTML is sanitised with DOMPurify before it is stored or rendered.
+* Note HTML is sanitised with DOMPurify whenever it is shown or edited, so synced or imported content can't run code.
 
 ## Development
 

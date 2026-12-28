@@ -117,6 +117,7 @@ export type Dialog =
   | { kind: 'shortcuts' }
   | { kind: 'about' }
   | { kind: 'settings' }
+  | { kind: 'plugins' }
   | { kind: 'sync' }
   | { kind: 'drawing'; noteId: string | null; attId?: string }
   | { kind: 'audio'; noteId: string }

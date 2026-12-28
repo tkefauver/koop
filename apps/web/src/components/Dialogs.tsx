@@ -5,11 +5,12 @@ import {
   mdiLanConnect, mdiDesktopClassic, mdiCellphone, mdiWeb, mdiTab, mdiDotsVertical, mdiDownload,
 } from '@mdi/js';
 import { Icon, IconButton, MenuItem, Modal, Popover, Toggle, usePopover } from './ui';
-import { closeDialog, db, getSnapshot, settings, sync, toast, ui, useSettings, useSnapshot, useSyncStatus, useUI } from '../state/app';
+import { closeDialog, openDialog, db, getSnapshot, settings, sync, toast, ui, useSettings, useSnapshot, useSyncStatus, useUI } from '../state/app';
 import * as M from '../core/model';
 import { download, blobToDataUrl, saveFile } from '../lib/image';
 import { pickKeepImport } from '../lib/importKeep';
-import { pickTasksImport } from '../lib/importTasks';
+import { useContributions } from '../plugins/contributions';
+import { PluginsDialog } from './Plugins';
 import { fmtAgo } from '../lib/time';
 import { StorageUsage, storageUsage, resetKoop } from '../state/storage';
 import { useMediaSrc } from '../lib/media';
@@ -28,6 +29,7 @@ export function Dialogs() {
     case 'shortcuts': return <Shortcuts />;
     case 'about': return <About />;
     case 'settings': return <SettingsDialog />;
+    case 'plugins': return <PluginsDialog />;
     case 'sync': return <SyncDialog />;
     case 'drawing': return <DrawingDialog noteId={d.noteId} attId={d.attId} />;
     case 'audio': return <AudioRecorder noteId={d.noteId} />;
@@ -185,6 +187,7 @@ function Shortcuts() {
 function SettingsDialog() {
   const st = useSettings();
   const fileRef = useRef<HTMLInputElement>(null);
+  const contrib = useContributions();
   const [usage, setUsage] = useState<StorageUsage | null>(null);
   useEffect(() => {
     void storageUsage(db).then(setUsage);
@@ -223,6 +226,13 @@ function SettingsDialog() {
         ))}
       </section>
       <section>
+        <h3>Plugins</h3>
+        <div className="toggle-row">
+          <span>Turn extra features on or off</span>
+          <button type="button" className="text-btn" onClick={() => openDialog({ kind: 'plugins' })}>Manage plugins</button>
+        </div>
+      </section>
+      <section>
         <h3>Data</h3>
         <div className="toggle-row">
           <span>Storage used on this device</span>
@@ -246,7 +256,7 @@ function SettingsDialog() {
           <button type="button" className="text-btn" onClick={async () => download(`koop-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await M.exportData(db)))}>Export backup</button>
           <button type="button" className="text-btn" onClick={() => fileRef.current?.click()}>Import backup</button>
           <button type="button" className="text-btn" onClick={() => pickKeepImport(db, getSnapshot, toast)}>Import from Google Keep (Takeout zip)</button>
-          <button type="button" className="text-btn" onClick={() => pickTasksImport(db, getSnapshot, settings.get().morning, toast)}>Import reminders from Google Tasks (Takeout zip)</button>
+          {contrib.importers().map((i) => <button key={i.key} type="button" className="text-btn" onClick={i.run}>{i.longTitle}</button>)}
         </div>
         <h3 className="reset-heading">Reset</h3>
         <div className="muted small">Resets affect only this device. Your other devices keep their notes.</div>

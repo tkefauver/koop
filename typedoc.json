@@ -1,0 +1,12 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "Koop plugins",
+  "entryPoints": ["packages/plugin-api/src/index.ts"],
+  "tsconfig": "apps/web/tsconfig.json",
+  "readme": "docs/user-guide.md",
+  "projectDocuments": ["docs/writing-plugins.md", "plugins/*/README.md"],
+  "out": "dist/docs",
+  "excludeExternals": true,
+  "hideGenerator": true,
+  "treatWarningsAsErrors": true
+}

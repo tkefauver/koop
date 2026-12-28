@@ -375,9 +375,39 @@ export function deleteCheckedItems(db: DB, s: Snapshot, noteId: string) {
   db.batch(() => itemsOf(s, noteId).filter((i) => i.checked).forEach((i) => db.set(i.id, 'item', { deleted: true })));
 }
 
+// ---- nesting. An item's sub-items are the items after it that are indented further.
+
+export function subtreeOf(items: Item[], id: string): Item[] {
+  const i = items.findIndex((x) => x.id === id);
+  if (i < 0) return [];
+  let end = i + 1;
+  while (end < items.length && items[end].indent > items[i].indent) end++;
+  return items.slice(i, end);
+}
+
+/** Set an item's depth, moving its sub-items along. Sub-items stop at `limit`, but ones already deeper aren't pulled up. */
+export function setIndent(db: DB, items: Item[], id: string, indent: number, limit: number) {
+  const [head, ...subs] = subtreeOf(items, id);
+  if (!head) return;
+  const by = indent - head.indent;
+  if (!by) return;
+  db.batch(() => {
+    updateItem(db, id, { indent }, head.note);
+    for (const x of subs) updateItem(db, x.id, { indent: by > 0 ? Math.max(x.indent, Math.min(x.indent + by, limit)) : x.indent + by });
+  });
+}
+
+/** Move an item one level in or out: at most `limit` deep, and one level below `prev`, the item above it. */
+export function shiftIndent(db: DB, items: Item[], id: string, dir: 1 | -1, prev: Item | undefined, limit: number) {
+  const it = items.find((x) => x.id === id);
+  if (!it) return;
+  if (dir < 0) setIndent(db, items, id, Math.max(0, it.indent - 1), limit);
+  else if (prev) setIndent(db, items, id, Math.max(it.indent, Math.min(it.indent + 1, limit, prev.indent + 1)), limit);
+}
+
 // ---- conversions between text and checklist
 
-const BLOCK_TAGS = new Set(['div', 'p', 'h1', 'h2', 'h3', 'li', 'ul', 'ol', 'blockquote', 'pre']);
+const BLOCK_TAGS = new Set(['div', 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'ul', 'ol', 'blockquote', 'pre', 'hr', 'table', 'tr']);
 
 /**
  * Splits contenteditable HTML into lines. Browsers emit e.g. "first<div>second</div>"
@@ -398,6 +428,8 @@ export function htmlToLines(html: string): string[] {
       } else if (BLOCK_TAGS.has(tag) && !atLineStart) {
         out += '\n';
         atLineStart = true;
+      } else if ((tag === 'td' || tag === 'th') && !m[1] && !atLineStart) {
+        out += '\t'; // keep the cells of a row apart
       }
     } else {
       out += m[0];
@@ -612,7 +644,7 @@ export function noteHasUrl(n: Note, items: Item[]) {
 // change (snapshots keep those objects stable otherwise). Label names are added
 // separately since the label map is rebuilt with every snapshot.
 const hayCache = new WeakMap<Note, { items: Item[]; hay: string }>();
-function searchText(s: Snapshot, n: Note, items: Item[]): string {
+export function searchText(s: Snapshot, n: Note, items: Item[]): string {
   let c = hayCache.get(n);
   if (!c || c.items !== items) {
     c = { items, hay: [n.title, htmlToText(n.content), ...items.map((i) => i.text)].join('\n').toLowerCase() };
@@ -622,7 +654,8 @@ function searchText(s: Snapshot, n: Note, items: Item[]): string {
   return c.hay + '\n' + n.labels.map((l) => s.labelById.get(l)?.name ?? '').join('\n').toLowerCase();
 }
 
-export function matchesSearch(s: Snapshot, n: Note, f: SearchFilter): boolean {
+/** `matchText`: decides whether the note matches the typed text, in place of the plain word search. */
+export function matchesSearch(s: Snapshot, n: Note, f: SearchFilter, matchText?: (n: Note) => boolean): boolean {
   if (n.trashed) return false;
   const items = itemsOf(s, n.id);
   const atts = attsOf(s, n.id);
@@ -638,6 +671,7 @@ export function matchesSearch(s: Snapshot, n: Note, f: SearchFilter): boolean {
   }
   const q = f.text.trim().toLowerCase();
   if (!q) return true;
+  if (matchText) return matchText(n);
   const hay = searchText(s, n, items);
   return q.split(/\s+/).every((w) => hay.includes(w));
 }

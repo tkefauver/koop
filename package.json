@@ -5,7 +5,8 @@
   "description": "Koop — local-first notes with peer-to-peer LAN sync",
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/*",
+    "plugins/*"
   ],
   "scripts": {
     "dev": "npm run dev -w @koop/web",
@@ -13,11 +14,15 @@
     "test": "npm test -w @koop/web",
     "typecheck": "npm run typecheck -w @koop/web",
     "relay": "node packages/relay/src/cli.js --static apps/web/dist",
+    "docs": "typedoc",
     "desktop": "npm run build && npm start -w @koop/desktop",
     "desktop:dist": "npm run build && npm run dist -w @koop/desktop",
     "mobile:sync": "npm run build && npm run sync -w @koop/mobile"
   },
   "allowScripts": {
     "electron-winstaller@5.4.0": true
+  },
+  "devDependencies": {
+    "typedoc": "^0.28.20"
   }
 }

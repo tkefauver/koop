@@ -2,7 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { zipSync, strToU8 } from 'fflate';
 import { DB, MemoryKV } from '../src/core/db';
 import { SnapshotBuilder, itemsOf, deleteForever, createNote } from '../src/core/model';
-import { importTasks, readTasksFile, reminderTime, inferRepeat } from '../src/lib/importTasks';
+import { createNotesApi } from '../src/plugins/notes';
+import { importTasks, readTasksFile, reminderTime, inferRepeat } from '../../../plugins/google-tasks-import/import';
+
+// These tests run without a DOM, so the sanitizer is left out.
+const api = (db: DB, sb: SnapshotBuilder) => createNotesApi(db, () => sb.get(), (html) => html);
 
 const tasksJson = {
   kind: 'tasks#taskLists',
@@ -35,7 +39,7 @@ describe('Google Tasks import', () => {
     const sb = new SnapshotBuilder(db);
     const lists = await readTasksFile(zip());
     expect(lists.map((l) => l.title)).toEqual(['My Tasks', 'Work']);
-    const r = importTasks(db, () => sb.get(), lists, '09:15');
+    const r = importTasks(api(db, sb), lists, '09:15');
     expect(r).toEqual({ imported: 7, skipped: 0, reminders: 5, recurring: 2, completed: 1, attached: 0, doneSkipped: 0 });
     const s = sb.get();
     const by = (t: string) => s.notes.find((n) => n.title === t)!;
@@ -68,8 +72,8 @@ describe('Google Tasks import', () => {
   it('skips tasks already imported', async () => {
     const db = new DB(new MemoryKV());
     const sb = new SnapshotBuilder(db);
-    importTasks(db, () => sb.get(), await readTasksFile(zip()));
-    const again = importTasks(db, () => sb.get(), await readTasksFile(zip()));
+    importTasks(api(db, sb), await readTasksFile(zip()));
+    const again = importTasks(api(db, sb), await readTasksFile(zip()));
     expect(again).toEqual({ imported: 0, skipped: 7, reminders: 0, recurring: 0, completed: 0, attached: 0, doneSkipped: 0 });
     expect(sb.get().notes).toHaveLength(7);
     expect(sb.get().labels).toHaveLength(2);
@@ -84,10 +88,10 @@ describe('Google Tasks import', () => {
   it('imports again after the notes were deleted for good', async () => {
     const db = new DB(new MemoryKV());
     const sb = new SnapshotBuilder(db);
-    importTasks(db, () => sb.get(), await readTasksFile(zip()));
+    importTasks(api(db, sb), await readTasksFile(zip()));
     for (const n of sb.get().notes) deleteForever(db, sb.get(), n.id);
     expect(sb.get().notes).toHaveLength(0);
-    const again = importTasks(db, () => sb.get(), await readTasksFile(zip()));
+    const again = importTasks(api(db, sb), await readTasksFile(zip()));
     expect(again.imported).toBe(7);
     const s = sb.get();
     expect(s.notes).toHaveLength(7);
@@ -112,7 +116,7 @@ describe('Google Tasks import', () => {
       // A finished reminder on a Keep note: nothing to do.
       { id: 'o1', title: 'Old errand', status: 'completed', scheduled_time: [{ start: day(2), current: true }], links: keep },
     ];
-    const r = importTasks(db, () => sb.get(), [{ id: 'L', title: 'My Tasks', items }], '08:00', now);
+    const r = importTasks(api(db, sb), [{ id: 'L', title: 'My Tasks', items }], '08:00', now);
     expect(r).toMatchObject({ attached: 1, imported: 1, doneSkipped: 1, recurring: 2 });
     const s = sb.get();
     // The Keep note got a daily reminder at the next 15:00 instead of eight duplicate notes.
@@ -126,7 +130,7 @@ describe('Google Tasks import', () => {
     expect(new Date(bills[0].reminder!.at).getUTCDate()).toBe(15);
     expect(s.noteById.get('keepdef')!.reminder).toBeNull();
     // Importing again changes nothing.
-    const again = importTasks(db, () => sb.get(), [{ id: 'L', title: 'My Tasks', items }], '08:00', now);
+    const again = importTasks(api(db, sb), [{ id: 'L', title: 'My Tasks', items }], '08:00', now);
     expect(again).toMatchObject({ attached: 0, imported: 0 });
     expect(sb.get().notes).toHaveLength(3);
   });

@@ -19,7 +19,7 @@ const WIPE_KEY = 'koop:wipe';
  */
 export function resetKoop(what: 'settings' | 'data' | 'all') {
   const keys = Object.keys(localStorage).filter((k) => k.startsWith('koop:'));
-  const drop = what === 'all' ? keys : what === 'settings' ? ['koop:settings'] : keys.filter((k) => k === 'koop:sync' || k === 'koop:node' || k.startsWith(PREFIX));
+  const drop = what === 'all' ? keys : what === 'settings' ? ['koop:settings', 'koop:plugins'] : keys.filter((k) => k === 'koop:sync' || k === 'koop:node' || k.startsWith(PREFIX));
   for (const k of drop) localStorage.removeItem(k);
   if (what !== 'settings') localStorage.setItem(WIPE_KEY, '1');
   location.reload();

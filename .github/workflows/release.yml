@@ -38,8 +38,11 @@ jobs:
         with: { name: web-dist, path: apps/web/dist }
       - uses: actions/upload-artifact@v4
         with: { name: release-web, path: 'Koop-*-web.zip' }
+      # The docs go only to GitHub Pages (at /docs/), not into the apps.
+      - name: Build docs
+        run: npm run docs && mkdir pages && cp -r apps/web/dist/. pages && cp -r dist/docs pages/docs
       - uses: actions/upload-pages-artifact@v3
-        with: { path: apps/web/dist }
+        with: { path: pages }
 
   pages:
     name: Deploy web to GitHub Pages

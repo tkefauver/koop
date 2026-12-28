@@ -9,6 +9,8 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
+  // The docs site is published next to the app and isn't part of it: caching it as a page would replace the app.
+  if (url.pathname.includes('/docs/')) return;
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/koop') || url.pathname.endsWith('/version.json')) return;
   if (req.mode === 'navigate') {
     // network first so updates arrive, cache fallback for offline
