@@ -1,7 +1,7 @@
 {
   "name": "koop",
   "private": true,
-  "version": "0.1.11",
+  "version": "0.1.12",
   "description": "Koop — local-first notes with peer-to-peer LAN sync",
   "workspaces": [
     "packages/*",
