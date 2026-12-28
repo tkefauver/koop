@@ -610,3 +610,8 @@ html:has(.update-banner) .fab-menu { bottom: calc(172px + env(safe-area-inset-bo
 .repeat-days { display: flex; gap: 4px; justify-content: space-between; }
 .repeat-days button { width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 1px solid var(--border); font-size: 13px; color: var(--fg); background: transparent; }
 .repeat-days button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* Search matches */
+::highlight(koop-search) { background-color: #fbbc04; color: #202124; }
+.search-hit { background-color: rgba(251, 188, 4, 0.28); border-radius: 4px; }
+::highlight(koop-search-note) { background-color: #fbbc04; color: #202124; }

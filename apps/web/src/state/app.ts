@@ -1,7 +1,7 @@
 // Application singletons and React bindings.
 import { useSyncExternalStore } from 'react';
 import { openStorage } from './storage';
-import { SnapshotBuilder, Snapshot, SearchFilter, removeImportDuplicates } from '../core/model';
+import { SnapshotBuilder, Snapshot, Note, SearchFilter, removeImportDuplicates } from '../core/model';
 import { SyncManager, SyncStatus } from '../sync/manager';
 
 // Loads every note from IndexedDB before the app renders (top-level await).
@@ -16,6 +16,11 @@ const dbSubscribe = (cb: () => void) => db.subscribe(cb);
 export const getSnapshot = () => snapshots.get();
 export function useSnapshot(): Snapshot {
   return useSyncExternalStore(dbSubscribe, getSnapshot);
+}
+
+/** One note, re-rendering only when that note changes (note objects stay the same otherwise). */
+export function useNote(id: string | null | undefined): Note | undefined {
+  return useSyncExternalStore(dbSubscribe, () => (id ? getSnapshot().noteById.get(id) : undefined));
 }
 
 const syncSubscribe = (cb: () => void) => sync.subscribe(cb);

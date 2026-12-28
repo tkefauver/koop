@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef } from 'react';
 import { mdiBellOutline, mdiArchiveArrowDownOutline, mdiTrashCanOutline, mdiLabelOutline, mdiMagnify } from '@mdi/js';
 import { Header, Sidebar, SelectionBar, SearchFilters, ActiveFilters, ToastView, UpdateBanner } from './components/Chrome';
 import { startUpdateChecks } from './lib/updates';
 import { Composer, EditorModal, startComposing } from './components/Composer';
 import { NoteGrid } from './components/NoteGrid';
 import { AddButton } from './components/AddButton';
+import { useSearchHighlight } from './lib/searchHighlight';
 import { startCaretReveal } from './lib/caret';
 import { Dialogs } from './components/Dialogs';
 import { Icon } from './components/ui';
@@ -43,6 +44,8 @@ function useRouting() {
   const labelId = useUI((u) => u.labelId);
   useEffect(() => startUpdateChecks(), []);
   useEffect(() => startCaretReveal(), []);
+  const searchText = useUI((u) => u.search.text);
+  useSearchHighlight(view === 'search', searchText);
   // Android back: close whatever is on top (menu, dialog, open note, new note,
   // drawer, selection), the same as pressing Escape.
   useEffect(() => {
@@ -247,7 +250,8 @@ export default function App() {
   const st = useSettings();
   const view = useUI((u) => u.view);
   const labelId = useUI((u) => u.labelId);
-  const search = useUI((u) => u.search);
+  // Filtering follows typing at low priority, so the search box never waits on it.
+  const search = useDeferredValue(useUI((u) => u.search));
   const composing = useUI((u) => u.composing);
   const selecting = useUI((u) => u.selected.length > 0);
   const visible = useRef<M.Note[][]>([]);

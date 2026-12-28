@@ -41,29 +41,48 @@ export function NoteGrid({ notes, sortable, label }: { notes: M.Note[]; sortable
     return () => ro.disconnect();
   }, []);
 
-  // Measure card heights after every render and when content resizes (images loading etc.).
-  const measure = () => {
-    const el = box.current;
-    if (!el) return;
-    let changed = false;
-    const next: Record<string, number> = { ...heights };
-    el.querySelectorAll<HTMLElement>(':scope > .grid-item').forEach((n) => {
-      const id = n.dataset.id!;
-      const h = n.offsetHeight;
-      if (next[id] !== h) {
-        next[id] = h;
-        changed = true;
+  // Card heights. One ResizeObserver reports size changes (edits, images loading);
+  // only cards that have never been measured are read synchronously after a render,
+  // so typing in one note doesn't force a layout of every card on the page.
+  const heightsRef = useRef(heights);
+  heightsRef.current = heights;
+  const ro = useRef<ResizeObserver | null>(null);
+  const observed = useRef(new Set<Element>());
+  useLayoutEffect(() => {
+    const pendingH: Record<string, number> = {};
+    let flush = 0;
+    ro.current = new ResizeObserver((entries) => {
+      for (const e of entries) {
+        const el = e.target as HTMLElement;
+        const id = el.dataset.id;
+        if (!id) continue;
+        const h = Math.round(e.borderBoxSize?.[0]?.blockSize ?? el.offsetHeight);
+        if (heightsRef.current[id] !== h) pendingH[id] = h;
+      }
+      if (!flush && Object.keys(pendingH).length) {
+        flush = requestAnimationFrame(() => {
+          flush = 0;
+          const add = { ...pendingH };
+          for (const k of Object.keys(pendingH)) delete pendingH[k];
+          setHeights((cur) => ({ ...cur, ...add }));
+        });
       }
     });
-    if (changed) setHeights(next);
-  };
-  useLayoutEffect(measure);
-  useEffect(() => {
+    return () => { ro.current?.disconnect(); observed.current.clear(); if (flush) cancelAnimationFrame(flush); };
+  }, []);
+  useLayoutEffect(() => {
     const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => measure());
-    el.querySelectorAll(':scope > .grid-item').forEach((n) => ro.observe(n));
-    return () => ro.disconnect();
+    if (!el || !ro.current) return;
+    let next: Record<string, number> | null = null;
+    const seen = new Set<Element>();
+    el.querySelectorAll<HTMLElement>(':scope > .grid-item').forEach((n) => {
+      seen.add(n);
+      if (!observed.current.has(n)) { ro.current!.observe(n); observed.current.add(n); }
+      const id = n.dataset.id!;
+      if (heightsRef.current[id] === undefined) (next ??= { ...heightsRef.current })[id] = n.offsetHeight;
+    });
+    for (const n of observed.current) if (!seen.has(n)) { ro.current.unobserve(n); observed.current.delete(n); }
+    if (next) setHeights(next);
   });
 
   const list = st.view === 'list';

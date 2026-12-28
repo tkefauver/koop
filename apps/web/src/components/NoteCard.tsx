@@ -3,7 +3,7 @@ import { mdiPin, mdiPinOutline, mdiCheckCircle, mdiCheckboxBlankOutline, mdiChec
 import { Icon, IconButton } from './ui';
 import { NoteToolbar } from './NoteToolbar';
 import { Attachments, AudioList, Chips, ContentPreview, LinkPreviews } from './NoteBody';
-import { db, ui } from '../state/app';
+import { db, ui, useUI } from '../state/app';
 import * as M from '../core/model';
 import * as A from '../lib/actions';
 import { noteStyle } from '../lib/colors';
@@ -34,8 +34,21 @@ export const NoteCard = memo(function NoteCard({ note, items, atts, selected, se
     else ui.set({ openNote: note.id, focused: note.id });
   };
 
-  const unchecked = moveChecked ? items.filter((i) => !i.checked) : items;
-  const checkedCount = moveChecked ? items.length - unchecked.length : 0;
+  const q = useUI((u) => (u.view === 'search' ? u.search.text.trim().toLowerCase() : ''));
+  let unchecked = moveChecked ? items.filter((i) => !i.checked) : items;
+  let checkedCount = moveChecked ? items.length - unchecked.length : 0;
+  // Searching: if the first matching item is past the preview (or among the hidden
+  // checked items), start the preview at it so the match shows on the card.
+  let skipped = 0;
+  if (q && note.isList) {
+    const hit = items.findIndex((i) => i.text.toLowerCase().includes(q));
+    const shownIdx = hit >= 0 ? unchecked.indexOf(items[hit]) : -1;
+    if (hit >= 0 && (shownIdx < 0 || shownIdx >= MAX_PREVIEW_ITEMS)) {
+      skipped = Math.max(0, hit - 1);
+      unchecked = items.slice(skipped);
+      checkedCount = 0;
+    }
+  }
   const empty = !note.title && !M.htmlToText(note.content) && !items.length && !atts.length;
 
   return (
@@ -66,6 +79,7 @@ export const NoteCard = memo(function NoteCard({ note, items, atts, selected, se
         {!note.isList && note.content && <ContentPreview html={note.content} />}
         {note.isList && (
           <div className="card-list">
+            {skipped > 0 && <div className="card-more">…</div>}
             {unchecked.slice(0, MAX_PREVIEW_ITEMS).map((it) => (
               <div key={it.id} className={`card-item ${it.checked ? 'checked' : ''} ${it.indent ? 'indent' : ''}`}>
                 <button

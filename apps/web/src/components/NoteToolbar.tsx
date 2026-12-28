@@ -5,7 +5,7 @@ import {
 } from '@mdi/js';
 import { IconButton, MenuItem, Popover, usePopover } from './ui';
 import { ColorPicker, LabelPicker, ReminderPicker } from './pickers';
-import { db, getSnapshot, openDialog, toast, useSnapshot } from '../state/app';
+import { db, getSnapshot, openDialog, toast, useNote } from '../state/app';
 import * as A from '../lib/actions';
 import * as M from '../core/model';
 import { fileToImage } from '../lib/image';
@@ -35,8 +35,7 @@ interface Props {
 }
 
 export function NoteToolbar({ ensureId, noteId, context, onUndo, onRedo, canUndo, canRedo, onFormat, onMenuToggle }: Props) {
-  const s = useSnapshot();
-  const note = noteId ? s.noteById.get(noteId) : undefined;
+  const note = useNote(noteId);
   const rem = usePopover();
   const col = usePopover();
   const more = usePopover();

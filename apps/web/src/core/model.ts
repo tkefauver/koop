@@ -608,6 +608,20 @@ export function noteHasUrl(n: Note, items: Item[]) {
   return URL_RE.test(n.title) || URL_RE.test(n.content) || items.some((i) => URL_RE.test(i.text));
 }
 
+// Lower-cased searchable text per note, rebuilt only when the note or its items
+// change (snapshots keep those objects stable otherwise). Label names are added
+// separately since the label map is rebuilt with every snapshot.
+const hayCache = new WeakMap<Note, { items: Item[]; hay: string }>();
+function searchText(s: Snapshot, n: Note, items: Item[]): string {
+  let c = hayCache.get(n);
+  if (!c || c.items !== items) {
+    c = { items, hay: [n.title, htmlToText(n.content), ...items.map((i) => i.text)].join('\n').toLowerCase() };
+    hayCache.set(n, c);
+  }
+  if (!n.labels.length) return c.hay;
+  return c.hay + '\n' + n.labels.map((l) => s.labelById.get(l)?.name ?? '').join('\n').toLowerCase();
+}
+
 export function matchesSearch(s: Snapshot, n: Note, f: SearchFilter): boolean {
   if (n.trashed) return false;
   const items = itemsOf(s, n.id);
@@ -624,12 +638,7 @@ export function matchesSearch(s: Snapshot, n: Note, f: SearchFilter): boolean {
   }
   const q = f.text.trim().toLowerCase();
   if (!q) return true;
-  const hay = [
-    n.title,
-    htmlToText(n.content),
-    ...items.map((i) => i.text),
-    ...n.labels.map((l) => s.labelById.get(l)?.name ?? ''),
-  ].join('\n').toLowerCase();
+  const hay = searchText(s, n, items);
   return q.split(/\s+/).every((w) => hay.includes(w));
 }
 
