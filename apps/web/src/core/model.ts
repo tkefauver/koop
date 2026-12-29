@@ -385,6 +385,11 @@ export function subtreeOf(items: Item[], id: string): Item[] {
   return items.slice(i, end);
 }
 
+/** Indent for a new item between two others: nested when either of them is. */
+export function newItemIndent(prev: Item, next: Item | undefined): number {
+  return Math.max(prev.indent, Math.min(next?.indent ?? 0, prev.indent + 1));
+}
+
 /** Set an item's depth, moving its sub-items along. Sub-items stop at `limit`, but ones already deeper aren't pulled up. */
 export function setIndent(db: DB, items: Item[], id: string, indent: number, limit: number) {
   const [head, ...subs] = subtreeOf(items, id);

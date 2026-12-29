@@ -185,7 +185,9 @@ export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: s
       const after = ta.value.slice(ta.selectionEnd);
       db.batch(() => {
         if (after) M.updateItem(db, it.id, { text: before });
-        const nid = M.addItem(db, getSnapshot(), it.note, after, { after: it.id, indent: it.indent, checked: it.checked && !st.moveCheckedToBottom });
+        // Enter before an item's text puts a blank item above it, so the text keeps its level and sub-items.
+        const indent = after && !before ? it.indent : M.newItemIndent(it, list[idx + 1]);
+        const nid = M.addItem(db, getSnapshot(), it.note, after, { after: it.id, indent, checked: it.checked && !st.moveCheckedToBottom });
         pendingFocus.current = { id: nid, caret: 0 };
       });
     } else if (e.key === 'Backspace' && ta.selectionStart === 0 && ta.selectionEnd === 0) {
@@ -233,7 +235,7 @@ export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: s
     }
   };
 
-  const onPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>, it: M.Item) => {
+  const onPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>, it: M.Item, list: M.Item[]) => {
     const text = e.clipboardData.getData('text/plain');
     if (!text.includes('\n')) return;
     e.preventDefault();
@@ -244,8 +246,9 @@ export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: s
     db.batch(() => {
       M.updateItem(db, it.id, { text: head + lines[0] }, it.note);
       let after = it.id;
+      const indent = M.newItemIndent(it, list[list.findIndex((x) => x.id === it.id) + 1]);
       for (let i = 1; i < lines.length; i++) {
-        after = M.addItem(db, getSnapshot(), it.note, lines[i] + (i === lines.length - 1 ? tail : ''), { after, indent: it.indent });
+        after = M.addItem(db, getSnapshot(), it.note, lines[i] + (i === lines.length - 1 ? tail : ''), { after, indent });
       }
       pendingFocus.current = { id: after, caret: 'end' };
     });
@@ -341,7 +344,7 @@ export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: s
           aria-label="List item"
           onChange={(e) => M.updateItem(db, it.id, { text: e.target.value.replace(/\n/g, ' ') }, it.note)}
           onKeyDown={(e) => onKey(e, it, list)}
-          onPaste={(e) => onPaste(e, it)}
+          onPaste={(e) => onPaste(e, it, list)}
         />
         {!readOnly && (
           <IconButton small className="item-delete" icon={mdiClose} label="Delete" tabIndex={-1} onPointerDown={(e) => e.preventDefault()} onClick={() => M.deleteItem(db, it.id, it.note)} />
@@ -364,7 +367,8 @@ export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: s
           const v = e.target.value;
           if (!v) return;
           const id = ensureId();
-          const nid = M.addItem(db, getSnapshot(), id, v, { top: !settings.get().addToBottom });
+          const last = unchecked[unchecked.length - 1];
+          const nid = M.addItem(db, getSnapshot(), id, v, !settings.get().addToBottom ? { top: true } : last?.indent ? { after: last.id, indent: last.indent } : {});
           pendingFocus.current = { id: nid, caret: 'end' };
         }}
         onKeyDown={(e) => {

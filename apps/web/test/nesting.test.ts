@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { DB, MemoryKV } from '../src/core/db';
-import { SnapshotBuilder, createNote, itemsOf, setIndent, shiftIndent, subtreeOf } from '../src/core/model';
+import { SnapshotBuilder, createNote, itemsOf, newItemIndent, setIndent, shiftIndent, subtreeOf } from '../src/core/model';
 
 function list(...indents: number[]) {
   const db = new DB(new MemoryKV());
@@ -39,6 +39,20 @@ describe('checklist nesting', () => {
     expect(l.indents()).toEqual([0, 1, 2, 0]);
     l.shift(1, -1, 5);
     expect(l.indents()).toEqual([0, 0, 1, 0]);
+  });
+
+  it('nests a new item when the item above or below it is nested', () => {
+    const at = (prev: number, next?: number) => {
+      const [a, b] = list(prev, ...(next === undefined ? [] : [next])).items();
+      return newItemIndent(a, b);
+    };
+    expect(at(0)).toBe(0);
+    expect(at(0, 0)).toBe(0);
+    expect(at(0, 1)).toBe(1); // between a parent and its sub-item
+    expect(at(1, 0)).toBe(1); // after the last sub-item
+    expect(at(1, 2)).toBe(2);
+    expect(at(2, 1)).toBe(2);
+    expect(at(0, 3)).toBe(1); // never skips a level
   });
 
   it('keeps deeper items when the limit is lower', () => {
