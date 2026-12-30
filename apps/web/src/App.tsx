@@ -345,7 +345,7 @@ export default function App() {
   return (
     <div className={`app ${st.sidebarPinned ? 'sidebar-expanded' : 'sidebar-collapsed'} ${selecting ? 'selecting' : ''}`}>
       <Header />
-      <SelectionBar />
+      <SelectionBar visible={visible.current.flat()} />
       <div className="app-body">
         <Sidebar />
         <main className="main" id="main">

@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import { mdiPin, mdiPinOutline, mdiCheckCircle, mdiCheckboxBlankOutline, mdiCheckboxMarked } from '@mdi/js';
+import { mdiPin, mdiPinOutline, mdiCheckCircle, mdiCheckboxBlankCircleOutline, mdiCheckboxBlankOutline, mdiCheckboxMarked } from '@mdi/js';
 import { Icon, IconButton } from './ui';
 import { NoteToolbar } from './NoteToolbar';
 import { Attachments, AudioList, Chips, ContentPreview, LinkPreviews } from './NoteBody';
@@ -65,7 +65,7 @@ export const NoteCard = memo(function NoteCard({ note, items, atts, selected, se
       }}
     >
       <button type="button" className="select-check" aria-label={selected ? 'Deselect note' : 'Select note'} onClick={(e) => { e.stopPropagation(); toggleSelect(); }}>
-        <Icon path={mdiCheckCircle} size={24} />
+        <Icon path={selected ? mdiCheckCircle : mdiCheckboxBlankCircleOutline} size={24} />
       </button>
       {!note.trashed && (
         <IconButton

@@ -172,7 +172,8 @@ export function Sidebar() {
   );
 }
 
-export function SelectionBar() {
+/** `visible` is every note in the current view, for "Select all". */
+export function SelectionBar({ visible }: { visible: M.Note[] }) {
   const selected = useUI((u) => u.selected);
   const s = useSnapshot();
   const rem = usePopover();
@@ -186,6 +187,12 @@ export function SelectionBar() {
   const inTrash = notes.some((n) => n.trashed);
   const allPinned = notes.every((n) => n.pinned);
   const allArchived = notes.every((n) => n.archived);
+  const selectItems = (
+    <>
+      {visible.some((n) => !selected.includes(n.id)) && <MenuItem onClick={() => { more.close(); ui.set({ selected: visible.map((n) => n.id) }); }}>Select all</MenuItem>}
+      <MenuItem onClick={() => { more.close(); clear(); }}>Deselect all</MenuItem>
+    </>
+  );
   return (
     <div className="selection-bar" role="toolbar" aria-label="Selected notes">
       <IconButton icon={mdiClose} label="Clear selection" onClick={clear} />
@@ -195,6 +202,10 @@ export function SelectionBar() {
         <>
           <IconButton icon={mdiDeleteForeverOutline} label="Delete forever" onClick={() => A.deleteForever(ids)} />
           <IconButton icon={mdiDeleteRestore} label="Restore" onClick={() => { A.restore(ids); clear(); }} />
+          <IconButton ref={more.ref} icon={mdiDotsVertical} label="More" onClick={more.toggle} />
+          <Popover anchor={more.ref.current} open={more.open} onClose={more.close} placement="bottom-end" className="menu">
+            {selectItems}
+          </Popover>
         </>
       ) : (
         <>
@@ -210,6 +221,7 @@ export function SelectionBar() {
             <ColorPicker color={notes[0]?.color ?? 'default'} bg={notes[0]?.bg ?? 'none'} onColor={(c) => A.setColor(ids, c)} onBg={(b) => A.setBackground(ids, b)} />
           </Popover>
           <Popover anchor={more.ref.current} open={more.open} onClose={more.close} placement="bottom-end" className="menu">
+            {selectItems}
             <MenuItem onClick={() => { more.close(); A.trash(ids); clear(); }}>Delete notes</MenuItem>
             <MenuItem onClick={() => { more.close(); lbl.setOpen(true); }}>Change labels</MenuItem>
             <MenuItem onClick={() => { more.close(); A.copy(ids); clear(); }}>Make a copy</MenuItem>
