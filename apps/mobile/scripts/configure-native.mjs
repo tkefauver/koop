@@ -1,6 +1,7 @@
 // Adds what `cap add` doesn't: the koop:// link scheme (pairing links and QR codes)
 // on Android and iOS, and the local-network permissions LAN sync needs
-// (Android 17+ blocks WebView requests to LAN addresses without ACCESS_LOCAL_NETWORK).
+// (Android 17+ blocks WebView requests to LAN addresses without ACCESS_LOCAL_NETWORK;
+// finding relays over mDNS needs the two Wi-Fi ones, which capacitor-zeroconf doesn't declare).
 // Run after `npx cap add android|ios`; safe to run more than once.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,10 +29,11 @@ if (fs.existsSync(manifest)) {
     fs.writeFileSync(manifest, xml);
   }
   xml = fs.readFileSync(manifest, 'utf8');
-  if (!xml.includes('android.permission.ACCESS_LOCAL_NETWORK')) {
-    xml = xml.replace(/(\s*)<\/manifest>\s*$/, '\n    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />\n</manifest>\n');
-    fs.writeFileSync(manifest, xml);
+  for (const name of ['ACCESS_LOCAL_NETWORK', 'ACCESS_WIFI_STATE', 'CHANGE_WIFI_MULTICAST_STATE']) {
+    if (xml.includes(`android.permission.${name}"`)) continue;
+    xml = xml.replace(/(\s*)<\/manifest>\s*$/, `\n    <uses-permission android:name="android.permission.${name}" />\n</manifest>\n`);
   }
+  fs.writeFileSync(manifest, xml);
 
   // MainActivity: ask for local network access at launch (a runtime permission on
   // Android 17+), and report the OS night mode to the page, since the WebView
@@ -100,7 +102,7 @@ public class MainActivity extends BridgeActivity {
 
   const gradle = path.join(root, 'android/app/build.gradle');
   if (version && fs.existsSync(gradle)) fs.writeFileSync(gradle, fs.readFileSync(gradle, 'utf8').replace(/versionName "[^"]+"/, `versionName "${version}"`));
-  console.log('android: koop:// scheme and local network permission added');
+  console.log('android: koop:// scheme and local network permissions added');
 }
 
 const plist = path.join(root, 'ios/App/App/Info.plist');

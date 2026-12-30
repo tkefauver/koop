@@ -43,11 +43,18 @@ function capacitorBridge(): NativeBridge | null {
     const zc = registerPlugin<any>('ZeroConf');
     bridge.onRelays = (cb) => {
       const found = new Map<string, DiscoveredRelay>();
-      const handler = (res: { action: string; service: { name: string; port: number; ipv4Addresses?: string[]; txtRecord?: Record<string, string> } }) => {
-        const s = res.service;
+      // Android first calls back with nothing, to say it started; a failure is (null, error).
+      const handler = (res?: { action: string; service?: { name: string; port: number; ipv4Addresses?: string[]; txtRecord?: Record<string, string> } } | null, err?: { message?: string }) => {
+        if (err) console.warn('Relay discovery failed:', err.message ?? err);
+        const s = res?.service;
+        if (!s) return;
         const id = s.txtRecord?.id || s.name;
-        if (res.action === 'removed') found.delete(id);
-        else if (s.ipv4Addresses?.length) found.set(id, { id, name: s.txtRecord?.name || s.name, urls: s.ipv4Addresses.map((a) => `ws://${a}:${s.port}/koop`) });
+        if (res.action === 'removed') found.delete(s.name);
+        else {
+          // Android passes on only one of a computer's addresses, sometimes a Docker one, so prefer the relay's own list.
+          const ips = s.txtRecord?.addrs?.split(',').filter(Boolean) ?? s.ipv4Addresses ?? [];
+          if (ips.length) found.set(s.name, { id, name: s.txtRecord?.name || s.name, urls: ips.map((a) => `ws://${a}:${s.port}/koop`) });
+        }
         cb([...found.values()]);
       };
       try {

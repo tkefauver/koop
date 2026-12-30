@@ -188,13 +188,14 @@ export async function createRelay(opts = {}) {
     try {
       const { Bonjour } = await import('bonjour-service');
       bonjour = new Bonjour();
-      bonjour.publish({ name: `Koop ${name} ${id}`, type: MDNS_TYPE, port, txt: { id, name, path: '/koop' } });
+      bonjour.publish({ name: `Koop ${name} ${id}`, type: MDNS_TYPE, port, txt: { id, name, path: '/koop', addrs: lanAddresses().slice(0, 8).join(',') } });
       const browser = bonjour.find({ type: MDNS_TYPE });
       const emit = () => opts.onDiscover?.([...discovered.values()]);
       browser.on('up', (svc) => {
         const rid = svc.txt?.id || svc.name;
         if (rid === id) return;
-        const addrs = (svc.addresses || []).filter((a) => a.includes('.'));
+        // `addrs` is the relay's own list, best address first; older relays don't send it.
+        const addrs = svc.txt?.addrs?.split(',').filter(Boolean) ?? (svc.addresses || []).filter((a) => a.includes('.'));
         if (!addrs.length && svc.host) addrs.push(svc.host);
         discovered.set(rid, {
           id: rid, name: svc.txt?.name || svc.name, host: addrs[0], port: svc.port,

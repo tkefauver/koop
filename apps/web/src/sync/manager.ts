@@ -16,6 +16,16 @@ export interface SyncConfig {
   useDiscovered: boolean;
 }
 
+/**
+ * The address of a discovered relay most likely to be on the real network. A
+ * computer also announces its Docker/VM addresses, in no particular order; those
+ * are usually in 172.16-31.x. Same ranking as lanAddresses() in the relay.
+ */
+export function bestRelayUrl(urls: string[]): string | undefined {
+  const rank = (u: string) => (/\/\/192\.168\./.test(u) ? 0 : /\/\/10\./.test(u) ? 1 : /\/\/172\.(1[6-9]|2\d|3[01])\./.test(u) ? 3 : 2);
+  return [...urls].sort((a, b) => rank(a) - rank(b))[0];
+}
+
 export type RelaySource = 'manual' | 'origin' | 'discovered' | 'local';
 
 export interface RelayView {
@@ -177,7 +187,7 @@ export class SyncManager {
     const n = native();
     if (n?.onRelays) {
       n.onRelays((list) => {
-        this.discovered = list.flatMap((r) => r.urls.slice(0, 1));
+        this.discovered = list.flatMap((r) => bestRelayUrl(r.urls) ?? []);
         this.reconcileRelays();
       });
     }
