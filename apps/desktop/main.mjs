@@ -3,8 +3,8 @@
 //  * Runs a Koop relay in-process so phones, tablets and browsers on the LAN
 //    can sync with this computer (and open http://<this-ip>:47474 directly).
 //  * Advertises/discovers relays over mDNS and tells the renderer about them.
-//  * Native notifications for reminders, tray icon, single instance.
-import { app, BrowserWindow, protocol, net, ipcMain, Notification, shell, Tray, Menu, nativeImage, nativeTheme } from 'electron';
+//  * Native notifications for reminders, tray icon, right-click menu, single instance.
+import { app, BrowserWindow, protocol, net, ipcMain, Notification, shell, Tray, Menu, nativeImage, nativeTheme, clipboard } from 'electron';
 import path from 'node:path';
 import os from 'node:os';
 import fs from 'node:fs';
@@ -51,6 +51,10 @@ function createWindow() {
       shell.openExternal(url);
     }
   });
+  win.webContents.on('context-menu', (_e, params) => {
+    const items = contextMenuItems(win.webContents, params);
+    if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
+  });
   // Keep running in the tray so the relay stays available to other devices.
   win.on('close', (e) => {
     if (!quitting && tray) {
@@ -58,6 +62,37 @@ function createWindow() {
       win.hide();
     }
   });
+}
+
+// Electron has no right-click menu of its own. Undo is left out because notes keep
+// their own undo history (Ctrl+Z), which the browser's undo would bypass.
+function contextMenuItems(wc, { isEditable, selectionText, linkURL, mediaType, misspelledWord, dictionarySuggestions, editFlags, x, y }) {
+  const groups = [];
+  if (isEditable && misspelledWord) {
+    groups.push([
+      ...dictionarySuggestions.map((word) => ({ label: word, click: () => wc.replaceMisspelling(word) })),
+      { label: 'Add to dictionary', click: () => wc.session.addWordToSpellCheckerDictionary(misspelledWord) },
+    ]);
+  }
+  if (/^https?:/.test(linkURL)) {
+    groups.push([
+      { label: 'Open link', click: () => shell.openExternal(linkURL) },
+      { label: 'Copy link', click: () => clipboard.writeText(linkURL) },
+    ]);
+  }
+  if (mediaType === 'image') groups.push([{ label: 'Copy image', click: () => wc.copyImageAt(x, y) }]);
+  if (isEditable) {
+    groups.push([
+      { label: 'Cut', role: 'cut', enabled: editFlags.canCut },
+      { label: 'Copy', role: 'copy', enabled: editFlags.canCopy },
+      { label: 'Paste', role: 'paste' },
+      { label: 'Paste as plain text', role: 'pasteAndMatchStyle' },
+      { label: 'Select all', role: 'selectAll', enabled: editFlags.canSelectAll },
+    ]);
+  } else if (selectionText.trim()) {
+    groups.push([{ label: 'Copy', role: 'copy' }]);
+  }
+  return groups.flatMap((g, i) => (i ? [{ type: 'separator' }, ...g] : g));
 }
 
 function createTray() {
