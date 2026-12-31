@@ -214,6 +214,7 @@ code, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 .check-row .plus { color: var(--fg-2); margin: 6px 6px 0 6px; }
 .check-row .item-delete { opacity: 0; width: 32px; height: 32px; }
 .check-row:hover .item-delete, .check-row:focus-within .item-delete { opacity: 1; }
+.check-row.dragging .item-delete, .check-row.dragging:focus-within .item-delete { visibility: hidden; }
 .checked-toggle { display: flex; align-items: center; gap: 6px; padding: 8px 16px 8px 28px; color: var(--fg-2); font-size: 15px; width: 100%; text-align: left; border-top: 1px solid var(--border); margin-top: 6px; }
 .new-item input::placeholder { color: var(--fg-2); font-weight: 500; }
 
