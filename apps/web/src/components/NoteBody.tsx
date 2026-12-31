@@ -4,6 +4,7 @@ import { AutoTextarea, Icon, IconButton, Popover, usePopover } from './ui';
 import { ReminderPicker } from './pickers';
 import { useMediaSrc } from '../lib/media';
 import { db, getSnapshot, openDialog, settings, ui, useSettings, useSnapshot } from '../state/app';
+import { pasteLines } from '../lib/pasteLines';
 import * as M from '../core/model';
 import * as A from '../lib/actions';
 import { sanitize, linkify, extractUrls } from '../lib/html';
@@ -239,10 +240,16 @@ export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: s
     const text = e.clipboardData.getData('text/plain');
     if (!text.includes('\n')) return;
     e.preventDefault();
-    const lines = text.split(/\r?\n/).filter((l) => l.trim());
+    const lines = pasteLines(text);
+    if (!lines.length) return;
     const ta = e.currentTarget;
     const head = ta.value.slice(0, ta.selectionStart);
     const tail = ta.value.slice(ta.selectionEnd);
+    if (lines.length === 1) {
+      M.updateItem(db, it.id, { text: head + lines[0] + tail }, it.note);
+      pendingFocus.current = { id: it.id, caret: head.length + lines[0].length };
+      return;
+    }
     db.batch(() => {
       M.updateItem(db, it.id, { text: head + lines[0] }, it.note);
       let after = it.id;
