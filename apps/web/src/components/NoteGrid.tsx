@@ -1,8 +1,8 @@
 // Masonry grid of note cards with pointer-based drag & drop reordering
-// (mouse drag, or long-press on touch devices).
+// (mouse drag). On touch, holding a note selects it, and moving while holding drags it.
 import { useLayoutEffect, useMemo, useRef, useState, useEffect } from 'react';
 import { NoteCard } from './NoteCard';
-import { db, useSettings, useSnapshot, useUI } from '../state/app';
+import { db, ui, useSettings, useSnapshot, useUI } from '../state/app';
 import * as M from '../core/model';
 import { useDark } from '../lib/theme';
 
@@ -29,8 +29,9 @@ export function NoteGrid({ notes, sortable, label }: { notes: M.Note[]; sortable
   const [width, setWidth] = useState(0);
   const [heights, setHeights] = useState<Record<string, number>>({});
   const [drag, setDrag] = useState<DragState | null>(null);
-  const pending = useRef<{ id: string; x0: number; y0: number; timer: ReturnType<typeof setTimeout> | null; touch: boolean; el: HTMLElement; pointerId: number } | null>(null);
+  const pending = useRef<{ id: string; x0: number; y0: number; timer: ReturnType<typeof setTimeout> | null; touch: boolean; el: HTMLElement; pointerId: number; held?: boolean; added?: boolean } | null>(null);
   const suppressClick = useRef(false);
+  const [holding, setHolding] = useState(false); // a touch hold selected a note and the finger is still down
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -113,8 +114,8 @@ export function NoteGrid({ notes, sortable, label }: { notes: M.Note[]; sortable
     return { pos, height: Math.max(0, ...colH) - gap };
   }, [order, cols, colW, gap, left0, heights]);
 
-  // While dragging on touch screens, stop the page from scrolling.
-  const dragging = !!drag;
+  // While holding or dragging on touch screens, stop the page from scrolling.
+  const dragging = !!drag || holding;
   useEffect(() => {
     if (!dragging) return;
     const h = (e: TouchEvent) => e.preventDefault();
@@ -132,17 +133,25 @@ export function NoteGrid({ notes, sortable, label }: { notes: M.Note[]; sortable
       /* ignore */
     }
     setDrag({ id, offX: clientX - r.left, offY: clientY - r.top, x: clientX, y: clientY, over: idx });
+  };
+
+  const hold = (p: NonNullable<typeof pending.current>) => {
+    p.held = true;
+    p.added = !ui.get().selected.includes(p.id);
+    if (p.added) ui.set((u) => ({ selected: [...u.selected, p.id] }));
+    setHolding(true);
     navigator.vibrate?.(15);
   };
 
   const onPointerDown = (e: React.PointerEvent, id: string) => {
-    if (!sortable || e.button !== 0) return;
+    suppressClick.current = false;
+    const touch = e.pointerType !== 'mouse';
+    if ((!sortable && !touch) || e.button !== 0) return;
     const t = e.target as HTMLElement;
     if (t.closest('button, a, input, textarea, audio, .card-toolbar')) return;
     const el = e.currentTarget as HTMLElement;
-    const touch = e.pointerType !== 'mouse';
-    const p = { id, x0: e.clientX, y0: e.clientY, timer: null as ReturnType<typeof setTimeout> | null, touch, el, pointerId: e.pointerId };
-    if (touch) p.timer = setTimeout(() => { if (pending.current === p) beginDrag(id, p.x0, p.y0, el, p.pointerId); }, 450);
+    const p: NonNullable<typeof pending.current> = { id, x0: e.clientX, y0: e.clientY, timer: null, touch, el, pointerId: e.pointerId };
+    if (touch) p.timer = setTimeout(() => { if (pending.current === p) hold(p); }, 450);
     pending.current = p;
   };
 
@@ -150,7 +159,12 @@ export function NoteGrid({ notes, sortable, label }: { notes: M.Note[]; sortable
     const p = pending.current;
     if (!drag && p) {
       const dist = Math.hypot(e.clientX - p.x0, e.clientY - p.y0);
-      if (p.touch && dist > 8) {
+      if (p.held) {
+        if (dist <= 8 || !sortable) return;
+        // Moving means reordering, not selecting.
+        if (p.added) ui.set((u) => ({ selected: u.selected.filter((x) => x !== p.id) }));
+        beginDrag(p.id, p.x0, p.y0, p.el, p.pointerId);
+      } else if (p.touch && dist > 8) {
         if (p.timer) clearTimeout(p.timer);
         pending.current = null;
       } else if (!p.touch && dist > 6) {
@@ -180,12 +194,20 @@ export function NoteGrid({ notes, sortable, label }: { notes: M.Note[]; sortable
     const p = pending.current;
     if (p?.timer) clearTimeout(p.timer);
     pending.current = null;
+    setHolding(false);
+    if (p?.held) {
+      // The tap that ends a hold mustn't also toggle or open the note. Cleared by the next touch.
+      suppressClick.current = true;
+      setTimeout(() => (suppressClick.current = false), 400);
+    }
     if (!drag) return;
     const idx = order.findIndex((n) => n.id === drag.id);
     const origIdx = notes.findIndex((n) => n.id === drag.id);
     if (idx !== origIdx) M.moveNote(db, drag.id, order[idx - 1], order[idx + 1]);
-    suppressClick.current = true;
-    setTimeout(() => (suppressClick.current = false), 0);
+    if (!p?.held) {
+      suppressClick.current = true;
+      setTimeout(() => (suppressClick.current = false), 0);
+    }
     setDrag(null);
   };
 

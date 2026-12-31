@@ -114,8 +114,8 @@ Other devices connect to the relay on **TCP port 47474**, and find it over mDNS 
 * **Reminders**: presets (later today, tomorrow, next week), custom date and time, repeat (daily, weekly, monthly, yearly), a Reminders view (upcoming and sent), notifications (Web Notifications, Electron native, Capacitor local notifications)
 * **Images** (upload, paste, drag and drop, lightbox), **drawings** (pen, marker, highlighter, eraser, colours, sizes, undo/redo, PNG export), **audio recordings**
 * **Search** with Types / Labels / Colors filter tiles
-* Masonry **grid / list** views, **drag and drop** reordering (mouse, or long-press on touch)
-* **Multi-select** with bulk pin, colour, reminder, archive, label, copy and delete
+* Masonry **grid / list** views, **drag and drop** reordering (mouse, or hold and move on touch)
+* **Multi-select** (hold a note on touch) with bulk pin, colour, reminder, archive, label, copy and delete
 * Make a copy, copy to clipboard, download as Markdown, editor undo/redo, "Edited" time
 * Keep's **keyboard shortcuts** (`c` `l` `/` `j` `k` `J` `K` `e` `#` `f` `x` `Ctrl+A` `Ctrl+G` `Ctrl+Shift+8` `?` …)
 * Settings: new items at the bottom, move checked items to the bottom, link previews, theme, reminder default times
