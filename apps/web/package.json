@@ -1,7 +1,7 @@
 {
   "name": "@koop/web",
   "private": true,
-  "version": "0.1.12",
+  "version": "0.1.13",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@capacitor/core": "^9.2.0",
-    "@koop/plugin-api": "0.1.12",
+    "@koop/plugin-api": "0.1.13",
     "@mdi/js": "^7.4.47",
     "@noble/ciphers": "^2.5.0",
     "@noble/hashes": "^2.5.1",
@@ -23,7 +23,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@koop/relay": "0.1.12",
+    "@koop/relay": "0.1.13",
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

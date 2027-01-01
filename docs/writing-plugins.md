@@ -25,10 +25,10 @@ This plugin adds a command that creates a packing list. A plugin is a folder in 
 {
   "name": "@koop/plugin-packing-list",
   "private": true,
-  "version": "0.1.12",
+  "version": "0.1.13",
   "type": "module",
   "main": "index.ts",
-  "dependencies": { "@koop/plugin-api": "0.1.12", "@mdi/js": "^7.4.47" }
+  "dependencies": { "@koop/plugin-api": "0.1.13", "@mdi/js": "^7.4.47" }
 }
 ```
 

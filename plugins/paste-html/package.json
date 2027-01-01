@@ -1,11 +1,11 @@
 {
   "name": "@koop/plugin-paste-html",
   "private": true,
-  "version": "0.1.12",
+  "version": "0.1.13",
   "type": "module",
   "main": "index.ts",
   "dependencies": {
-    "@koop/plugin-api": "0.1.12",
+    "@koop/plugin-api": "0.1.13",
     "@mdi/js": "^7.4.47",
     "turndown": "^7.2.0"
   },

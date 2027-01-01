@@ -1,7 +1,7 @@
 {
   "name": "@koop/plugin-api",
   "private": true,
-  "version": "0.1.12",
+  "version": "0.1.13",
   "description": "Types and helpers for Koop plugins",
   "type": "module",
   "main": "src/index.ts",
