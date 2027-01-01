@@ -5,6 +5,7 @@ import { ReminderPicker } from './pickers';
 import { useMediaSrc } from '../lib/media';
 import { db, getSnapshot, openDialog, settings, ui, useSettings, useSnapshot } from '../state/app';
 import { pasteLines } from '../lib/pasteLines';
+import { suggestItems } from '../lib/suggest';
 import * as M from '../core/model';
 import * as A from '../lib/actions';
 import { sanitize, linkify, extractUrls } from '../lib/html';
@@ -151,6 +152,19 @@ export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: s
     }
   });
 
+  // Suggestions for the item being typed. Nothing is highlighted (-1) until an arrow
+  // key is pressed, so Enter still adds a new item.
+  const [typing, setTyping] = useState<{ id: string; active: number } | null>(null);
+  const [typingEl, setTypingEl] = useState<HTMLElement | null>(null);
+  const suggestions = typing && !readOnly ? suggestItems(items, typing.id) : [];
+  useLayoutEffect(() => setTypingEl((typing && refs.current.get(typing.id)) || null)); // the row may be new in this render
+  const pick = (text: string) => {
+    if (!typing || !noteId) return;
+    M.updateItem(db, typing.id, { text }, noteId);
+    pendingFocus.current = { id: typing.id, caret: 'end' };
+    setTyping(null);
+  };
+
   useEffect(() => {
     if (autoFocus) newRef.current?.focus();
   }, [autoFocus]);
@@ -180,6 +194,19 @@ export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: s
   const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>, it: M.Item, list: M.Item[]) => {
     const ta = e.currentTarget;
     const idx = list.findIndex((x) => x.id === it.id);
+    if (typing && suggestions.length) {
+      const { active } = typing;
+      if (e.key === 'ArrowDown' || (e.key === 'ArrowUp' && active >= 0)) {
+        e.preventDefault();
+        setTyping({ ...typing, active: Math.min(suggestions.length - 1, active + (e.key === 'ArrowDown' ? 1 : -1)) });
+        return;
+      }
+      if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey && suggestions[active]) {
+        e.preventDefault();
+        pick(suggestions[active]);
+        return;
+      }
+    }
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
       const before = ta.value.slice(0, ta.selectionStart);
@@ -349,7 +376,11 @@ export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: s
           value={it.text}
           readOnly={readOnly}
           aria-label="List item"
-          onChange={(e) => M.updateItem(db, it.id, { text: e.target.value.replace(/\n/g, ' ') }, it.note)}
+          onChange={(e) => {
+            M.updateItem(db, it.id, { text: e.target.value.replace(/\n/g, ' ') }, it.note);
+            setTyping(e.target.selectionEnd === e.target.value.length ? { id: it.id, active: -1 } : null);
+          }}
+          onBlur={() => setTyping((t) => (t?.id === it.id ? null : t))}
           onKeyDown={(e) => onKey(e, it, list)}
           onPaste={(e) => onPaste(e, it, list)}
         />
@@ -377,6 +408,7 @@ export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: s
           const last = unchecked[unchecked.length - 1];
           const nid = M.addItem(db, getSnapshot(), id, v, !settings.get().addToBottom ? { top: true } : last?.indent ? { after: last.id, indent: last.indent } : {});
           pendingFocus.current = { id: nid, caret: 'end' };
+          setTyping({ id: nid, active: -1 });
         }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowUp' && unchecked.length) {
@@ -394,6 +426,16 @@ export function Checklist({ noteId, ensureId, readOnly, autoFocus }: { noteId: s
       {unchecked.map((it, i) => row(it, unchecked, i))}
       {drag && drag.target === unchecked.length && <div className="drop-line" />}
       {st.addToBottom && newRow}
+      <Popover anchor={typingEl} open={!!typingEl && suggestions.length > 0} onClose={() => setTyping(null)} className="menu suggestions">
+        <div role="listbox" aria-label="Suggestions">
+          {suggestions.map((text, i) => (
+            // preventDefault keeps the focus, and the on-screen keyboard, on the item
+            <button key={text} type="button" role="option" aria-selected={i === typing?.active} tabIndex={-1} className={`menu-item ${i === typing?.active ? 'active' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(text)}>
+              <span>{text}</span>
+            </button>
+          ))}
+        </div>
+      </Popover>
       {checked.length > 0 && (
         <>
           <button type="button" className="checked-toggle" onClick={() => setShowChecked((v) => !v)}>

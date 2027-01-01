@@ -113,6 +113,7 @@ Other devices connect to the relay on **TCP port 47474**, and find it over mDNS 
 * **Labels**: create, rename, delete, filter view, assign from note or in bulk, new notes inherit the current label
 * **Reminders**: presets (later today, tomorrow, next week), custom date and time, repeat (daily, weekly, monthly, yearly), a Reminders view (upcoming and sent), notifications (Web Notifications, Electron native, Capacitor local notifications)
 * **Images** (upload, paste, drag and drop, lightbox), **drawings** (pen, marker, highlighter, eraser, colours, sizes, undo/redo, PNG export), **audio recordings**
+* **Checklist suggestions** while typing, from the other items in the same note
 * **Search** with Types / Labels / Colors filter tiles
 * Masonry **grid / list** views, **drag and drop** reordering (mouse, or hold and move on touch)
 * **Multi-select** (hold a note on touch) with bulk pin, colour, reminder, archive, label, copy and delete

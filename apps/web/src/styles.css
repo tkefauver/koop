@@ -321,6 +321,9 @@ code, kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospac
 .menu-item .invisible { visibility: hidden; }
 .app-header .icon-btn.active-sort { color: var(--accent); }
 .menu-item:hover:not(:disabled) { background: var(--hover); }
+.menu-item.active { background: var(--hover); }
+.suggestions { max-width: min(420px, calc(100vw - 16px)); }
+.suggestions .menu-item span { overflow: hidden; text-overflow: ellipsis; }
 .menu-item:disabled { color: var(--fg-3); cursor: default; }
 .menu-item.split { justify-content: space-between; gap: 32px; }
 .picker-title { padding: 6px 16px 8px; font-size: 14px; color: var(--fg); font-weight: 500; display: flex; align-items: center; gap: 4px; }

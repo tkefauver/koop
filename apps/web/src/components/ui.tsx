@@ -44,7 +44,8 @@ export function Popover({ anchor, open, onClose, children, className, placement 
       const a = anchor.getBoundingClientRect();
       const b = box.current.getBoundingClientRect();
       const vw = window.innerWidth;
-      const vh = window.innerHeight;
+      const vv = window.visualViewport; // excludes the on-screen keyboard
+      const vh = vv ? Math.min(window.innerHeight, vv.offsetTop + vv.height) : window.innerHeight;
       let left = placement === 'bottom-end' ? a.right - b.width : a.left;
       let top = placement === 'top-start' ? a.top - b.height - 4 : a.bottom + 4;
       if (left + b.width > vw - 8) left = vw - b.width - 8;
